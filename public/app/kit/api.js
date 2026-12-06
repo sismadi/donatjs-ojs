@@ -95,6 +95,68 @@
     var panelAsli = d.sidePanel;
     d.sidePanel = function () { var r = panelAsli.apply(this, arguments); api.sembunyikanForm(); return r; };
 
+
+    // ---- tombol: tampil menurut peran dan keadaan data ----
+    // appInfo.tombol = {"*" | "<Peran>": {tabel: {aksi: 0 | {kolom: [nilai]} | {induk: tabel, fk: kolom, status: [nilai]}}}}
+    //   aksi: tambah, edit, hapus, alur (tombol Lanjut), impor, ekspor, cetak. 0 = disembunyikan; objek = tampil hanya bila syarat terpenuhi
+    //   ("@me" = id pengguna yang masuk; induk = syarat pada status rekaman induk, mis. bab pada monograf). Tanpa aturan = tampil.
+    // appInfo.labelTombol = {tambah: {tabel: "teks"}, nama: {"Edit": "Ubah"}} mengganti teks tombol.
+    // Kemudahan tampilan saja: server tetap menolak aksi yang tidak diizinkan.
+    api.rec = function (tb, id) { var d0 = dataset[tb]; if (!d0) { return null; } for (var i = 0; i < d0.data.length; i++) { if (String(d0.data[i].id) === String(id)) { return d0.data[i]; } } return null; };
+    api.tb = function (key) { return window.appModul && appModul[key] ? appModul[key].tb : ''; };
+    // kenali aksi dari tombol kit: {aksi, tb, id, pid}
+    api.kenali = function (act) {
+        var m;
+        if ((m = /^(\w+)\.controller\.tambah\(\)$/.exec(act))) { return { aksi: 'tambah', tb: api.tb(m[1]) }; }
+        if ((m = /^(\w+)\.controller\.ab_(\w+)\((\d+)\)$/.exec(act))) { return { aksi: 'tambah', tb: m[2], pid: m[3] }; }
+        if ((m = /^(\w+)\.controller\.fm\('(\w+)',(\d+)\)$/.exec(act))) { return { aksi: 'edit', tb: m[2], id: m[3] }; }
+        if ((m = /^(\w+)\.controller\.edit\((\d+),'form'\)$/.exec(act))) { return { aksi: 'edit', tb: api.tb(m[1]), id: m[2] }; }
+        if ((m = /^(\w+)\.controller\.hapus\((\d+)\)$/.exec(act))) { return { aksi: 'hapus', tb: api.tb(m[1]), id: m[2] }; }
+        if ((m = /^(\w+)\.controller\.hs\('(\w+)',(\d+)\)$/.exec(act))) { return { aksi: 'hapus', tb: m[2], id: m[3] }; }
+        if ((m = /^(\w+)\.controller\.alur\((\d+)\)$/.exec(act))) { return { aksi: 'alur', tb: api.tb(m[1]), id: m[2] }; }
+        if ((m = /^ui\.(impor|ekspor|cetakTabel)\('([^']+)'\)$/.exec(act))) { var o = ui.tbl && ui.tbl[m[2]]; return { aksi: m[1] === 'cetakTabel' ? 'cetak' : m[1], tb: o && o.tb || '' }; }
+        if ((m = /^navigate\('cetak\/dok\/(\w+)\.(\d+)'\)$/.exec(act))) { return { aksi: 'cetak', tb: window.appCetak && appCetak[m[1]] ? appCetak[m[1]].tb : '', id: m[2] }; }
+        return null;
+    };
+    api.syarat = function (v, k) {
+        if (v === 0 || v === false) { return false; }
+        if (!v || typeof v !== 'object') { return true; }
+        var me = auth.session() ? String(auth.session().id) : '', ada = function (daftar, x) { return daftar.map(function (z) { return z === '@me' ? me : String(z); }).indexOf(String(x)) >= 0; };
+        var r = k.id ? api.rec(k.tb, k.id) : null;
+        if (v.induk) {
+            var pid = k.pid || (r && r[v.fk]), ind = pid ? api.rec(v.induk, pid) : null;
+            if (!ind) { return false; }
+            return !v.status || ada(v.status, ind.status);
+        }
+        if (!r) { return true; }
+        return Object.keys(v).every(function (kol) { return ada([].concat(v[kol]), r[kol]); });
+    };
+    api.boleh = function (k) {
+        var cfg = appInfo.tombol; if (!cfg || !k || !k.tb) { return true; }
+        return ['*', auth.peran()].every(function (src) { var r = (cfg[src] || {})[k.tb]; return !r || !(k.aksi in r) || api.syarat(r[k.aksi], k); });
+    };
+    if (appInfo.tombol || appInfo.labelTombol) {
+        var btnAsli = ui.btn;
+        ui.btn = function (label, icon, act, on, aksi) {
+            var k = api.kenali(String(act || ''));
+            if (k && !api.boleh(k)) { return ''; }
+            var lt = appInfo.labelTombol || {};
+            if (k && k.aksi === 'tambah' && (lt.tambah || {})[k.tb]) { label = lt.tambah[k.tb]; }
+            if ((lt.nama || {})[label]) { label = lt.nama[label]; }
+            return btnAsli.call(this, label, icon, act, on, aksi);
+        };
+        // tombol bawaan form DonatJS (Insert, Update, Cancel) diberi nama Indonesia
+        api.namaTombol = function () {
+            var panel = document.getElementById('panel-container'), nama = (appInfo.labelTombol || {}).nama || {};
+            if (!panel) { return; }
+            [].forEach.call(panel.querySelectorAll('[data-action]'), function (b) {
+                [].forEach.call(b.childNodes, function (n) { if (n.nodeType === 3) { var t = n.nodeValue.trim(); if (nama[t]) { n.nodeValue = ' ' + nama[t]; } } });
+            });
+        };
+        var panelAsli2 = d.sidePanel;
+        d.sidePanel = function () { var r = panelAsli2.apply(this, arguments); api.namaTombol(); return r; };
+    }
+
     // ---- rute: data dimuat dulu sebelum halaman pertama digambar ----
     var asli = window.url, sedang = false;
     window.url = function (id) {

@@ -88,5 +88,6 @@ test/             uji unit (node:test) dan e2e (Playwright)
 - **Tidak ada email.** Tidak ada notifikasi dan tidak ada reset password lewat email: admin menjalankan `buat-admin.mjs`. Ubah password sendiri lewat `POST /api/auth/ganti` belum punya layar.
 - Belum ada: OAI-PMH, DOI otomatis (kolom DOI diisi manual), ORCID, multi-bahasa, statistik unduhan, plugin PKP, impor dari OJS.
 - Daftar data dimuat penuh ke peramban (cocok untuk ribuan naskah, bukan ratusan ribu).
-- Form kit menampilkan nama kolom mentah (mis. `penulis_id`); tombol Tambah tampil juga untuk peran yang tidak boleh (server menolak dengan pesan).
+- Form kit menampilkan nama kolom mentah (mis. `penulis_id`).
+- Tombol (Tambah, Ubah, Hapus, Lanjut, Impor) disembunyikan menurut peran dan status data lewat `appInfo.tombol` di `config.js` (mis. Penulis hanya dapat mengubah naskahnya saat Diajukan atau Revisi). Ini kemudahan tampilan; server tetap menegakkan hak akses. Nama tombol diatur di `appInfo.labelTombol`.
 - Diuji dengan D1 tiruan SQLite dan Chromium. **Belum diuji di `wrangler dev` atau Cloudflare sungguhan.**

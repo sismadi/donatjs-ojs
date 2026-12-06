@@ -13,6 +13,48 @@ var appInfo = {
     "Penulis": {"naskah": ["penulis_id","terbitan_id","keterangan"], "monograf": ["penulis_id","keterangan"]},
     "Reviewer": {"naskah": ["penulis_id","penulis_lain","terbitan_id","keterangan"], "penugasan": ["nama","keterangan"], "monograf": ["penulis_id","penulis_lain","keterangan"], "telaah": ["nama","keterangan"]}
   },
+  "labelTombol": {
+    "tambah": {"naskah":"Kirim Naskah","monograf":"Kirim Monograf","penugasan":"Tugaskan Reviewer","telaah":"Tugaskan Reviewer","diskusi":"Kirim Pesan","diskusi_buku":"Kirim Pesan","bab":"Tambah Bab"},
+    "nama": {"Insert":"Simpan","Update":"Simpan Perubahan","Cancel":"Batal","Delete":"Hapus","Edit":"Ubah"}
+  },
+  "tombol": {
+    "*": {
+      "pengguna": {"tambah":0,"hapus":0,"impor":0},
+      "jurnal": {"tambah":0,"hapus":0,"impor":0},
+      "naskah": {"impor":0}, "monograf": {"impor":0}, "penugasan": {"impor":0}, "telaah": {"impor":0},
+      "diskusi": {"impor":0}, "diskusi_buku": {"impor":0}, "bab": {"impor":0}
+    },
+    "Admin": {},
+    "Editor": {
+      "pengguna": {"edit":{"id":["@me"]}},
+      "jurnal": {"edit":0},
+      "diskusi": {"edit":{"pengguna_id":["@me"]},"hapus":{"pengguna_id":["@me"]}},
+      "diskusi_buku": {"edit":{"pengguna_id":["@me"]},"hapus":{"pengguna_id":["@me"]}}
+    },
+    "Penulis": {
+      "pengguna": {"edit":{"id":["@me"]}},
+      "jurnal": {"edit":0},
+      "naskah": {"edit":{"status":["Diajukan","Revisi"]},"hapus":{"status":["Diajukan"]},"alur":0},
+      "monograf": {"edit":{"status":["Diajukan","Revisi"]},"hapus":{"status":["Diajukan"]},"alur":0},
+      "bab": {"tambah":{"induk":"monograf","status":["Diajukan","Revisi"]},"edit":{"induk":"monograf","fk":"monograf_id","status":["Diajukan","Revisi"]},"hapus":{"induk":"monograf","fk":"monograf_id","status":["Diajukan","Revisi"]}},
+      "penugasan": {"tambah":0,"edit":0,"hapus":0,"alur":0}, "telaah": {"tambah":0,"edit":0,"hapus":0,"alur":0},
+      "terbitan": {"tambah":0,"edit":0,"hapus":0}, "artikel": {"tambah":0,"edit":0,"hapus":0}, "bagian": {"tambah":0,"edit":0,"hapus":0, "impor":0},
+      "seri": {"tambah":0,"edit":0,"hapus":0,"impor":0}, "katalog": {"tambah":0,"edit":0,"hapus":0,"impor":0},
+      "diskusi": {"edit":{"pengguna_id":["@me"]},"hapus":{"pengguna_id":["@me"]}},
+      "diskusi_buku": {"edit":{"pengguna_id":["@me"]},"hapus":{"pengguna_id":["@me"]}}
+    },
+    "Reviewer": {
+      "pengguna": {"edit":{"id":["@me"]}},
+      "jurnal": {"edit":0},
+      "naskah": {"tambah":0,"edit":0,"hapus":0,"alur":0}, "monograf": {"tambah":0,"edit":0,"hapus":0,"alur":0},
+      "bab": {"tambah":0,"edit":0,"hapus":0},
+      "penugasan": {"tambah":0,"hapus":0,"edit":{"status":["Ditugaskan","Diterima"]},"alur":{"status":["Ditugaskan","Diterima"]}},
+      "telaah": {"tambah":0,"hapus":0,"edit":{"status":["Ditugaskan","Diterima"]},"alur":{"status":["Ditugaskan","Diterima"]}},
+      "terbitan": {"tambah":0,"edit":0,"hapus":0}, "artikel": {"tambah":0,"edit":0,"hapus":0}, "bagian": {"tambah":0,"edit":0,"hapus":0},
+      "seri": {"tambah":0,"edit":0,"hapus":0}, "katalog": {"tambah":0,"edit":0,"hapus":0},
+      "diskusi": {"tambah":0}, "diskusi_buku": {"tambah":0}
+    }
+  },
   "kop": {
     "logo": "",
     "kota": "Kota Anda",
