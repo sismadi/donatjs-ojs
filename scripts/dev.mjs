@@ -4,6 +4,7 @@
 // Untuk uji dengan Cloudflare sungguhan, pakai: npx wrangler dev
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
+import { readFileSync } from 'node:fs';
 import { extname, join, normalize } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import worker from '../src/index.js';
@@ -24,6 +25,7 @@ export async function mulai({ port = 8787, db = ':memory:', demo = false } = {})
       await DB.prepare('INSERT INTO kredensial (pengguna_id, hash) VALUES (?, ?)').bind(r.meta.last_row_id, hash).run();
     }
   }
+  if (demo && !DB.raw.prepare('SELECT COUNT(*) n FROM pengumuman').get().n) { DB.raw.exec(readFileSync(new URL('./demo.sql', import.meta.url), 'utf8')); }
   const server = createServer(async (req, res) => {
     try {
       const url = new URL(req.url, `http://${req.headers.host}`);

@@ -17,7 +17,10 @@ export const SPEC = {
   bab: 'monograf_id:ref:monograf|urutan:number|nama|penulis|halaman',
   diskusi_buku: 'monograf_id:ref:monograf|pengguna_id:ref:pengguna|tgl:date|pesan:textarea',
   katalog: 'kode|nama|monograf_id:ref:monograf|seri_id:ref:seri|penulis|abstrak:textarea|kata_kunci|isbn|penerbit|tahun:number|halaman:number|format:option:Cetak,PDF,EPUB,Cetak dan Digital|harga:rp|pdf|tgl:date|status:option:Draft,Terbit',
-  artikel: 'kode|nama|naskah_id:ref:naskah|terbitan_id:ref:terbitan|bagian_id:ref:bagian|penulis|abstrak:textarea|kata_kunci|halaman|doi|pdf|tgl:date|status:option:Draft,Terbit'
+  artikel: 'kode|nama|naskah_id:ref:naskah|terbitan_id:ref:terbitan|bagian_id:ref:bagian|penulis|abstrak:textarea|kata_kunci|halaman|doi|pdf|tgl:date|status:option:Draft,Terbit',
+  pengumuman: 'tgl:date|nama|isi:textarea|status:option:Draft,Terbit',
+  halaman: 'slug|nama|grup:option:Tentang,Penulis|urutan:number|isi:textarea|status:option:Draft,Terbit',
+  pengindeks: 'nama|tautan|urutan:number'
 };
 
 // meniru _T (kit/dataset.js): id di depan; nama (bila tidak ditulis) disisipkan sesudah kolom pertama; status (bila tidak ditulis) dan keterangan di akhir
@@ -35,4 +38,4 @@ export const TABEL = Object.fromEntries(Object.entries(SPEC).map(([k, v]) => [k,
 export const DAFTAR = Object.keys(SPEC);
 
 // versi skema untuk datasetVersi di kit (naikkan bila SPEC berubah)
-export const VERSI = '2026-12-06a';
+export const VERSI = '2026-12-06b';

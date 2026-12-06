@@ -30,6 +30,10 @@ npm run e2e          # uji peramban (butuh: npm i -D playwright && npx playwrigh
 
 Server lokal memakai Worker yang sama dengan produksi, tetapi database tiruan di atas SQLite (`scripts/d1-node.mjs`). Akun contoh: `admin@`, `editor@`, `reviewer@`, `penulis@contoh.id`.
 
+## Konten situs publik dan data demo
+
+Menu Tentang Kami, blok Penyerahan Naskah, Pengumuman, dan daftar pengindeks diatur di aplikasi: **Pengaturan > Halaman / Pengumuman / Pengindeks** (tabel `halaman`, `pengumuman`, `pengindeks`; migrasi `0004_konten.sql`). Migrasi hanya mengisi halaman bawaan yang bisa diubah. Isi contoh lengkap (pengumuman, pengindeks, satu terbitan dengan tiga artikel, dua buku, dan identitas jurnal) ada di `scripts/demo.sql`: dimuat otomatis oleh `npm run dev`; untuk D1 sungguhan jalankan sekali dan hanya bila ingin data contoh: `npx wrangler d1 execute ojs --remote --file scripts/demo.sql`.
+
 ## Deploy ke Cloudflare lewat GitHub
 
 1. Buat database dan catat `database_id`:
@@ -64,7 +68,7 @@ Migrasi baru: tambah berkas `migrations/000N_nama.sql`, ubah `src/schema.js` bil
 src/schema.js     sumber tunggal skema (server dan ojs.data.js)
 src/data.js       baca per peran, validasi, aturan tulis; satu pabrik alur editorial untuk naskah (OJS) dan monograf (OMP)
 src/auth.js       PBKDF2, token sesi HMAC, pembatas percobaan
-src/publik.js     situs pembaca
+src/publik.js     situs pembaca (tema donatjs-kit; CSP melarang skrip, burger dan slider murni CSS)
 src/index.js      router Worker
 migrations/       skema dan data awal D1
 public/app/       aplikasi DonatJS (config.js, ojs.data.js dihasilkan, kit/ salinan kit)

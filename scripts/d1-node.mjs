@@ -28,6 +28,7 @@ export function buatDB(berkas = ':memory:', { migrasi = true } = {}) {
       if (f.startsWith('0001') && ada) { continue; }
       if (f.startsWith('0002') && ada && db.prepare('SELECT COUNT(*) n FROM jurnal').get().n) { continue; }
       if (f.startsWith('0003') && db.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name='monograf'").get()) { continue; }
+      if (f.startsWith('0004') && db.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name='halaman'").get()) { continue; }
       db.exec(readFileSync(join(dir, f), 'utf8'));
     }
   }

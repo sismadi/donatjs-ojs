@@ -82,7 +82,10 @@ var appModul = {
   "m_seri": {"tb":"seri","judul":"Seri Buku","sub":"Kelompok buku dalam katalog","cols":["kode","nama","issn","status"]},
   "m_bagian": {"tb":"bagian","judul":"Bagian","sub":"Kategori artikel jurnal"},
   "m_pengguna": {"tb":"pengguna","judul":"Pengguna","sub":"Akun mendaftar sendiri; admin mengatur peran dan status","cols":["nama","email","afiliasi","peran","status"],"filter":["peran","status"]},
-  "m_jurnal": {"tb":"jurnal","judul":"Jurnal","sub":"Identitas jurnal yang tampil di situs publik","cols":["kode","nama","singkatan","issn","penerbit"]}
+  "m_jurnal": {"tb":"jurnal","judul":"Jurnal","sub":"Identitas jurnal yang tampil di situs publik","cols":["kode","nama","singkatan","issn","penerbit"]},
+  "m_pengumuman": {"tb":"pengumuman","judul":"Pengumuman","sub":"Tampil di beranda dan halaman Pengumuman situs publik","cols":["tgl","nama","status"],"filter":["status"]},
+  "m_halaman": {"tb":"halaman","judul":"Halaman","sub":"Halaman Tentang Kami dan panduan penulis di situs publik","cols":["slug","nama","grup","urutan","status"],"filter":["grup","status"]},
+  "m_pengindeks": {"tb":"pengindeks","judul":"Pengindeks","sub":"Layanan pengindeks yang tampil di kolom samping situs publik","cols":["nama","tautan","urutan","status"]}
 };
 
 var appHitung = {
@@ -134,7 +137,7 @@ var appBeranda = {
 };
 
 var menuData = {
-  "rute": { "beranda": "beranda/beranda/1", "dashboard": "beranda/dashboard/1", "profil": "beranda/profil/1", "m_naskah-m_naskah": "m_naskah/m_naskah/1", "m_penugasan-m_penugasan": "m_penugasan/m_penugasan/1", "m_terbitan-m_terbitan": "m_terbitan/m_terbitan/1", "m_artikel-m_artikel": "m_artikel/m_artikel/1", "m_bagian-m_bagian": "m_bagian/m_bagian/1", "m_pengguna-m_pengguna": "m_pengguna/m_pengguna/1", "m_jurnal-m_jurnal": "m_jurnal/m_jurnal/1", "lap-status": "lap/status/1", "lap-bulanan": "lap/bulanan/semua", "lap-terbitan": "lap/terbitan/1", "lap-reviewer": "lap/reviewer/semua", "m_monograf-m_monograf": "m_monograf/m_monograf/1", "m_telaah-m_telaah": "m_telaah/m_telaah/1", "m_katalog-m_katalog": "m_katalog/m_katalog/1", "m_seri-m_seri": "m_seri/m_seri/1", "lap-status_buku": "lap/status_buku/1", "lap-buku_seri": "lap/buku_seri/1" },
+  "rute": { "beranda": "beranda/beranda/1", "dashboard": "beranda/dashboard/1", "profil": "beranda/profil/1", "m_naskah-m_naskah": "m_naskah/m_naskah/1", "m_penugasan-m_penugasan": "m_penugasan/m_penugasan/1", "m_terbitan-m_terbitan": "m_terbitan/m_terbitan/1", "m_artikel-m_artikel": "m_artikel/m_artikel/1", "m_bagian-m_bagian": "m_bagian/m_bagian/1", "m_pengguna-m_pengguna": "m_pengguna/m_pengguna/1", "m_jurnal-m_jurnal": "m_jurnal/m_jurnal/1", "lap-status": "lap/status/1", "lap-bulanan": "lap/bulanan/semua", "lap-terbitan": "lap/terbitan/1", "lap-reviewer": "lap/reviewer/semua", "m_monograf-m_monograf": "m_monograf/m_monograf/1", "m_telaah-m_telaah": "m_telaah/m_telaah/1", "m_katalog-m_katalog": "m_katalog/m_katalog/1", "m_seri-m_seri": "m_seri/m_seri/1", "lap-status_buku": "lap/status_buku/1", "lap-buku_seri": "lap/buku_seri/1", "m_pengumuman-m_pengumuman": "m_pengumuman/m_pengumuman/1", "m_halaman-m_halaman": "m_halaman/m_halaman/1", "m_pengindeks-m_pengindeks": "m_pengindeks/m_pengindeks/1" },
   "nav": [
     {"id":1,"parent_id":0,"slot":1,"nama":"Beranda","singkat":"Beranda","deskripsi":"","url":"beranda","ikon":"house"},
     {"id":2,"parent_id":0,"slot":3,"nama":"Dashboard","singkat":"Dashboard","deskripsi":"Ringkasan data","url":"dashboard","ikon":"menu"},
@@ -148,6 +151,9 @@ var menuData = {
     {"id":10,"parent_id":9,"nama":"Jurnal","singkat":"Jurnal","deskripsi":"Identitas jurnal","url":"m_jurnal-m_jurnal","ikon":""},
     {"id":11,"parent_id":9,"nama":"Bagian","singkat":"Bagian","deskripsi":"Kategori artikel","url":"m_bagian-m_bagian","ikon":""},
     {"id":12,"parent_id":9,"nama":"Pengguna","singkat":"Pengguna","deskripsi":"Akun dan peran","url":"m_pengguna-m_pengguna","ikon":""},
+    {"id":26,"parent_id":9,"nama":"Pengumuman","singkat":"Pengumuman","deskripsi":"Berita di beranda","url":"m_pengumuman-m_pengumuman","ikon":""},
+    {"id":27,"parent_id":9,"nama":"Halaman","singkat":"Halaman","deskripsi":"Tentang Kami dan panduan","url":"m_halaman-m_halaman","ikon":""},
+    {"id":28,"parent_id":9,"nama":"Pengindeks","singkat":"Pengindeks","deskripsi":"Layanan pengindeks","url":"m_pengindeks-m_pengindeks","ikon":""},
     {"id":13,"parent_id":0,"slot":4,"nama":"Laporan","singkat":"Laporan","deskripsi":"","url":"","ikon":"chart","peran":["Admin","Editor"]},
     {"id":14,"parent_id":13,"nama":"Naskah per Status","singkat":"Per Status","deskripsi":"","url":"lap-status","ikon":""},
     {"id":15,"parent_id":13,"nama":"Naskah per Bulan","singkat":"Per Bulan","deskripsi":"","url":"lap-bulanan","ikon":""},

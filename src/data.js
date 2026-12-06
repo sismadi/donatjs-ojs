@@ -29,7 +29,10 @@ const DEPENDEN = {
   telaah: [],
   diskusi_buku: [],
   bab: [],
-  katalog: []
+  katalog: [],
+  pengumuman: [],
+  halaman: [],
+  pengindeks: []
 };
 
 // ---------------------------------------------------------------- baca
@@ -52,7 +55,8 @@ function lingkup(tb, u) {
     case 'terbitan': return staf ? ['1=1', []] : ["status = 'Terbit'", []];
     case 'artikel':
       return staf ? ['1=1', []] : ["status = 'Terbit' AND terbitan_id IN (SELECT id FROM terbitan WHERE status = 'Terbit')", []];
-    case 'katalog': return staf ? ['1=1', []] : ["status = 'Terbit'", []];
+    case 'katalog': case 'pengumuman': case 'halaman': return staf ? ['1=1', []] : ["status = 'Terbit'", []];
+    case 'pengindeks': return staf ? ['1=1', []] : ["status = 'Aktif'", []];
     case 'bab':
       if (staf) { return ['1=1', []]; }
       return penulis ? ['monograf_id IN (SELECT id FROM monograf WHERE penulis_id = ?)', [u.id]]
@@ -72,7 +76,7 @@ function bentuk(tb, u, r) {
     if (pt[1] === 'tugas' && u.peran === 'Penulis') { r.reviewer_id = null; r.komentar_editor = ''; }
   }
   if (tb === 'bab' && !staf) { r.keterangan = ''; if (u.peran === 'Reviewer') { r.penulis = ''; } }
-  if (tb === 'katalog' && !staf) { r.keterangan = ''; }
+  if (['katalog', 'pengumuman', 'halaman', 'pengindeks'].includes(tb) && !staf) { r.keterangan = ''; }
   return r;
 }
 
@@ -196,6 +200,21 @@ const wajibNama = (pesan) => async (c, o, lama) => {
 const ATURAN = {};
 
 ATURAN.bagian = crudStaf('bagian', wajibNama('Nama bagian wajib diisi'));
+
+ATURAN.pengumuman = crudStaf('pengumuman', async (c, o, lama) => {
+  const m = { ...(lama || {}), ...o };
+  if (!m.nama) { throw new Galat('Judul pengumuman wajib diisi'); }
+  if (!m.tgl) { o.tgl = hariIni(); }
+});
+
+ATURAN.halaman = crudStaf('halaman', async (c, o, lama) => {
+  const m = { ...(lama || {}), ...o };
+  if (!m.nama) { throw new Galat('Judul halaman wajib diisi'); }
+  if (!/^[a-z0-9-]{1,60}$/.test(m.slug || '')) { throw new Galat('Slug wajib diisi: huruf kecil, angka, dan tanda hubung (maksimal 60 karakter)'); }
+  if (await c.env.DB.prepare('SELECT id FROM halaman WHERE slug = ? AND id <> ?').bind(m.slug, lama ? lama.id : 0).first()) { throw new Galat('Slug sudah dipakai halaman lain'); }
+});
+
+ATURAN.pengindeks = crudStaf('pengindeks', wajibNama('Nama pengindeks wajib diisi'));
 
 ATURAN.terbitan = crudStaf('terbitan', async (c, o, lama) => {
   const m = { ...(lama || {}), ...o };

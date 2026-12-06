@@ -52,7 +52,7 @@ form.cari button{padding:6px 12px;border:0;border-radius:8px;background:var(--pD
 .lp-side{display:flex;flex-direction:column;gap:12px}.lp-side .lp-btn{text-align:center;font-weight:700;padding:12px}
 .blok{background:var(--pCard);border:1px solid var(--pBorder);border-radius:12px;padding:14px 16px}
 .blok h2{margin:0 0 6px;border:0;padding:0;font-size:.8rem;letter-spacing:.06em;text-transform:uppercase;color:var(--pMuted)}
-.blok p{margin:0;font-size:.95rem}.blok li a{display:block;padding:4px 0;text-decoration:none}.blok li a:hover{text-decoration:underline}
+.blok p{margin:0;font-size:.95rem}.chips{display:flex;flex-wrap:wrap;gap:6px}.chips .lencana{border:1px solid var(--pBorder)}.blok li a{display:block;padding:4px 0;text-decoration:none}.blok li a:hover{text-decoration:underline}
 main{min-width:0}h1{font-size:1.6rem;line-height:1.25;margin:.2em 0 .4em}
 h2{font-size:1.2rem;margin:1.4em 0 .6em;border-bottom:1px solid var(--pBorder);padding-bottom:.2em;scroll-margin-top:72px}main>h2:first-child{margin-top:0}
 .meta{color:var(--pMuted);font-size:.92rem}.lencana{display:inline-block;background:var(--pLightColor);color:var(--pDarkColor);border-radius:99px;padding:0 10px;font-size:.82rem;text-decoration:none}
@@ -82,7 +82,7 @@ form.cari{width:100%;padding-top:8px}form.cari input{flex:1;width:auto}
 .lp-slide{position:relative;flex:0 0 100%;scroll-snap-align:start;opacity:1;visibility:visible;animation:none}.lp-dots{display:none}.kartu{transition:none}}
 `;
 
-const IKON = {"buku": "M12 9 4 6C3 6 3 8 4 8L12 11 23 8 23 9 12 12 4 9C1 8 2 5 3 5L13 4 23 6Z", "edu": "M2 8 12 2 22 8 12 14 2 8M6 11 12 15 18 11 18 16C14 19 10 19 6 16Z", "laporan": "M4 2H14L20 8V22H4ZM7 10V12H17V10ZM7 14V16H17V14ZM7 18V20H13V18Z", "calendar": "M2 5Q2 3 4 3A1 1 0 016 3L18 3A1 1 0 0120 3Q22 3 22 5L22 19Q22 22 19 22L5 22Q2 22 2 19ZM4 8 20 8 20 19A1 1 0 0119 20L5 20A1 1 0 014 19Z"};
+const IKON = {"bel":"M22 17H2A3 3 0 005 14V9A7 7 0 0119 9V14A3 3 0 0022 17ZM9 19 15 19A2 2 0 019 19","buku": "M12 9 4 6C3 6 3 8 4 8L12 11 23 8 23 9 12 12 4 9C1 8 2 5 3 5L13 4 23 6Z", "edu": "M2 8 12 2 22 8 12 14 2 8M6 11 12 15 18 11 18 16C14 19 10 19 6 16Z", "laporan": "M4 2H14L20 8V22H4ZM7 10V12H17V10ZM7 14V16H17V14ZM7 18V20H13V18Z", "calendar": "M2 5Q2 3 4 3A1 1 0 016 3L18 3A1 1 0 0120 3Q22 3 22 5L22 19Q22 22 19 22L5 22Q2 22 2 19ZM4 8 20 8 20 19A1 1 0 0119 20L5 20A1 1 0 014 19Z"};
 const ikon = (n, k = '') => `<svg${k ? ` class="${k}"` : ''} viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="${IKON[n]}"/></svg>`;
 
 const HEADERS = {
@@ -93,9 +93,21 @@ const HEADERS = {
   'referrer-policy': 'strict-origin-when-cross-origin'
 };
 
-const samping = (jurnal) => `<aside class="lp-side"><a class="lp-btn" href="/app/">Kirim Naskah</a>
+const samping = (jurnal) => {
+  const penulis = (jurnal.menu || []).filter((x) => x.grup === 'Penulis');
+  const indeks = (jurnal.indeks || []).map((x) => (tautanAman(x.tautan) ? `<a class="lencana" href="${esc(x.tautan)}" rel="noopener" target="_blank">${esc(x.nama)}</a>` : `<span class="lencana">${esc(x.nama)}</span>`)).join(' ');
+  return `<aside class="lp-side"><a class="lp-btn" href="/app/">Kirim Naskah</a>
 ${jurnal.issn ? `<div class="blok"><h2>ISSN</h2><p>${esc(jurnal.issn)}</p></div>` : ''}${jurnal.penerbit ? `<div class="blok"><h2>Penerbit</h2><p>${esc(jurnal.penerbit)}</p></div>` : ''}
-<div class="blok"><h2>Telusuri</h2><ul><li><a href="/arsip">Arsip terbitan</a></li><li><a href="/buku">Katalog buku</a></li><li><a href="/cari">Cari artikel dan buku</a></li></ul></div></aside>`;
+${penulis.length ? `<div class="blok"><h2>Penyerahan Naskah</h2><ul>${penulis.map((x) => `<li><a href="/tentang/${esc(x.slug)}">${esc(x.nama)}</a></li>`).join('')}</ul></div>` : ''}
+${indeks ? `<div class="blok"><h2>Diindeks oleh</h2><div class="chips">${indeks}</div></div>` : ''}
+<div class="blok"><h2>Telusuri</h2><ul><li><a href="/arsip">Arsip terbitan</a></li><li><a href="/pengumuman">Pengumuman</a></li><li><a href="/buku">Katalog buku</a></li><li><a href="/cari">Cari artikel dan buku</a></li></ul></div></aside>`;
+};
+
+const menuTentang = (jurnal) => {
+  const t = (jurnal.menu || []).filter((x) => x.grup === 'Tentang');
+  if (!t.length) { return '<li><a href="/#tentang">Tentang Kami</a></li>'; }
+  return `<li class="ada"><a href="/tentang/${esc(t[0].slug)}" aria-haspopup="true">Tentang Kami</a><ul class="sub">${t.map((x) => `<li><a href="/tentang/${esc(x.slug)}">${esc(x.nama)}</a></li>`).join('')}</ul></li>`;
+};
 
 const halaman = (jurnal, judul, isi, kepala = '', status = 200, atas = '') => new Response(
   `<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
@@ -103,8 +115,8 @@ const halaman = (jurnal, judul, isi, kepala = '', status = 200, atas = '') => ne
 <header class="lp-nav"><div class="in"><a class="nama" href="/">${esc(jurnal.nama)}</a>
 <input class="nb" id="nb" type="checkbox" aria-label="Buka menu"><label class="lp-burger" for="nb"><span></span><span></span><span></span></label>
 <nav class="lp-menu" aria-label="Navigasi"><ul>
-<li><a href="/#terbaru">Terkini</a></li><li><a href="/arsip">Arsip</a></li><li><a href="/buku">Buku</a></li>
-<li class="ada"><a href="/#tentang" aria-haspopup="true">Tentang Kami</a><ul class="sub"><li><a href="/#tentang">Tentang Jurnal Ini</a></li><li><a href="/app/">Penyerahan Naskah</a></li><li><a href="/cari">Pencarian</a></li></ul></li>
+<li><a href="/#terbaru">Terkini</a></li><li><a href="/arsip">Arsip</a></li><li><a href="/pengumuman">Pengumuman</a></li>
+${menuTentang(jurnal)}<li><a href="/buku">Buku</a></li>
 </ul>
 <form class="cari" action="/cari" method="get" role="search"><input name="q" type="search" placeholder="Cari artikel dan buku" aria-label="Cari artikel dan buku" maxlength="100"><button>Cari</button></form>
 <a class="lp-btn" href="/app/">Masuk / Kirim Naskah</a></nav></div></header>
@@ -112,6 +124,11 @@ ${atas}<div class="in lp-layout">${samping(jurnal)}<main>${isi}</main></div>
 <footer><div class="in">${esc(jurnal.nama)}${jurnal.issn ? ' &middot; ISSN ' + esc(jurnal.issn) : ''}${jurnal.penerbit ? ' &middot; ' + esc(jurnal.penerbit) : ''}</div></footer>
 </body></html>`, { status, headers: HEADERS });
 
+
+const tautanAman = (u) => (/^https?:\/\//i.test(u || '') ? u : '');
+const ringkas = (t, n = 150) => { const x = String(t || '').replace(/\s+/g, ' ').trim(); return x.length > n ? x.slice(0, n).trimEnd() + '…' : x; };
+const kartuPengumuman = (a) => `<div class="kartu"><span class="lp-ico t0">${ikon('bel')}</span><div><h3><a href="/pengumuman/${a.id}">${esc(a.nama)}</a></h3>
+<div class="meta">${esc(a.tgl)}${a.isi ? ' &middot; ' + esc(ringkas(a.isi)) : ''}</div></div>${ikon('bel', 'wm')}</div>`;
 
 const kartuArtikel = (a) => `<div class="kartu"><span class="lp-ico t0">${ikon('laporan')}</span><div><h3><a href="/artikel/${a.id}">${esc(a.nama)}</a></h3>
 <div class="meta">${esc(a.penulis)}${a.halaman ? ' &middot; hlm. ' + esc(a.halaman) : ''}${a.terbitan_nama ? ' &middot; ' + esc(a.terbitan_nama) : ''}</div></div>${ikon('laporan', 'wm')}</div>`;
@@ -170,6 +187,10 @@ export async function publik(request, env, url) {
   const p = url.pathname.replace(/\/+$/, '') || '/';
   const j = (await env.DB.prepare('SELECT * FROM jurnal ORDER BY id LIMIT 1').first()) || { nama: 'Jurnal', issn: '', penerbit: '', keterangan: '' };
 
+  let mm;
+  j.menu = (await env.DB.prepare("SELECT slug, nama, grup FROM halaman WHERE status = 'Terbit' ORDER BY COALESCE(urutan, 9999), id").all()).results;
+  j.indeks = (await env.DB.prepare("SELECT nama, tautan FROM pengindeks WHERE status = 'Aktif' ORDER BY COALESCE(urutan, 9999), id").all()).results;
+
   if (p === '/') {
     const t = await env.DB.prepare("SELECT * FROM terbitan WHERE status = 'Terbit' ORDER BY tahun DESC, volume DESC, nomor DESC LIMIT 1").first();
     const st = (await env.DB.prepare("SELECT (SELECT COUNT(*) FROM terbitan WHERE status = 'Terbit') nt, (SELECT COUNT(*) FROM artikel a JOIN terbitan t ON t.id = a.terbitan_id WHERE a.status = 'Terbit' AND t.status = 'Terbit') na, (SELECT COUNT(*) FROM katalog WHERE status = 'Terbit') nb").first()) || { nt: 0, na: 0, nb: 0 };
@@ -185,8 +206,29 @@ export async function publik(request, env, url) {
     } else { isi += '<h2 id="terbaru">Terbitan terbaru</h2><p class="meta">Belum ada terbitan.</p>'; }
     const { results: bk } = await env.DB.prepare(`${SELECT_BUKU} ORDER BY k.tahun DESC, k.id DESC LIMIT 5`).all();
     if (bk.length) { isi += `<h2>Buku terbaru</h2>${bk.map(kartuBuku).join('')}<p><a href="/buku">Semua buku</a></p>`; }
+    const { results: pg } = await env.DB.prepare("SELECT * FROM pengumuman WHERE status = 'Terbit' ORDER BY tgl DESC, id DESC LIMIT 3").all();
+    if (pg.length) { isi += `<h2>Pengumuman</h2>${pg.map(kartuPengumuman).join('')}<p><a href="/pengumuman">Semua pengumuman</a></p>`; }
     isi += `<h2 id="tentang">Tentang jurnal</h2><p class="abstrak">${esc(j.keterangan) || 'Jurnal ilmiah akses terbuka.'}</p>`;
     return halaman(j, 'Beranda', isi, '', 200, slider);
+  }
+
+  if (p === '/pengumuman') {
+    const { results } = await env.DB.prepare("SELECT * FROM pengumuman WHERE status = 'Terbit' ORDER BY tgl DESC, id DESC LIMIT 100").all();
+    return halaman(j, 'Pengumuman', `<h1>Pengumuman</h1>${results.map(kartuPengumuman).join('') || '<p class="meta">Belum ada pengumuman.</p>'}`);
+  }
+
+  mm = /^\/pengumuman\/(\d{1,12})$/.exec(p);
+  if (mm) {
+    const a = await env.DB.prepare("SELECT * FROM pengumuman WHERE id = ? AND status = 'Terbit'").bind(Number(mm[1])).first();
+    if (!a) { return halaman(j, 'Tidak ditemukan', '<h1>Pengumuman tidak ditemukan</h1>', '', 404); }
+    return halaman(j, a.nama, `<h1>${esc(a.nama)}</h1><div class="meta">${esc(a.tgl)}</div><p class="abstrak">${esc(a.isi)}</p><p><a href="/pengumuman">Semua pengumuman</a></p>`);
+  }
+
+  mm = /^\/tentang\/([a-z0-9-]{1,60})$/.exec(p);
+  if (mm) {
+    const h = await env.DB.prepare("SELECT * FROM halaman WHERE slug = ? AND status = 'Terbit'").bind(mm[1]).first();
+    if (!h) { return halaman(j, 'Tidak ditemukan', '<h1>Halaman tidak ditemukan</h1>', '', 404); }
+    return halaman(j, h.nama, `<h1>${esc(h.nama)}</h1><p class="abstrak">${esc(h.isi)}</p>`);
   }
 
   if (p === '/arsip') {
@@ -195,7 +237,7 @@ export async function publik(request, env, url) {
     return halaman(j, 'Arsip', isi);
   }
 
-  let mm = /^\/terbitan\/(\d{1,12})$/.exec(p);
+  mm = /^\/terbitan\/(\d{1,12})$/.exec(p);
   if (mm) {
     const t = await env.DB.prepare("SELECT * FROM terbitan WHERE id = ? AND status = 'Terbit'").bind(Number(mm[1])).first();
     if (!t) { return halaman(j, 'Tidak ditemukan', '<h1>Terbitan tidak ditemukan</h1>', '', 404); }
