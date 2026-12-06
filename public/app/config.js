@@ -1,0 +1,107 @@
+/* Konfigurasi aplikasi OJS (data saja; tanpa kode). Dibaca modul bersama di kit/ (lihat kit/README.md).
+   Skema tabel: ojs.data.js (dihasilkan dari src/schema.js). Data tinggal di D1 lewat Worker (appInfo.api, kit/api.js);
+   hak akses dan penyaringan baris ditegakkan server, "peran" pada menu hanya menyembunyikan menu yang tidak relevan. */
+var appInfo = {
+  "nama": "Sistem Jurnal (OJS)",
+  "organisasi": "Jurnal Contoh",
+  "deskripsi": "Pengelolaan naskah jurnal: pengiriman, penugasan reviewer, review buta, keputusan editor, dan penerbitan.",
+  "prefix": "ojs",
+  "login": true,
+  "api": "/api",
+  "sembunyi": {
+    "*": {"diskusi": ["pengguna_id","tgl","status","keterangan"], "penugasan": ["ronde","tgl"]},
+    "Penulis": {"naskah": ["penulis_id","terbitan_id","keterangan"]},
+    "Reviewer": {"naskah": ["penulis_id","penulis_lain","terbitan_id","keterangan"], "penugasan": ["nama","keterangan"]}
+  },
+  "kop": {
+    "logo": "",
+    "kota": "Kota Anda",
+    "alamat": ["Redaksi Jurnal Contoh", "Alamat redaksi | email@jurnal.example"]
+  },
+  "profil": {
+    "nama": "Pengguna",
+    "jabatan": "",
+    "peran": "",
+    "unit": "Jurnal Contoh",
+    "email": "",
+    "telepon": "",
+    "bio": ""
+  }
+};
+
+var appModul = {
+  "m_naskah": {"tb":"naskah","judul":"Naskah","sub":"Pengiriman sampai terbit; penugasan reviewer dan diskusi ada di tab","cols":["nomor","tgl","nama","penulis_id","bagian_id","ronde","status"],"filter":["status","bagian_id"],"alur":["Diajukan","Dalam Review","Diterima","Terbit"],"anak":[{"tb":"penugasan","cols":["reviewer_id","ronde","tenggat","rekomendasi","status"]},{"tb":"diskusi","cols":["tgl","pengguna_id","pesan"]}]},
+  "m_penugasan": {"tb":"penugasan","judul":"Tugas Review","sub":"Terima penugasan, isi rekomendasi dan komentar, lalu selesaikan","cols":["naskah_id","reviewer_id","ronde","tenggat","rekomendasi","status"],"filter":["status","rekomendasi"],"alur":["Ditugaskan","Diterima","Selesai"]},
+  "m_terbitan": {"tb":"terbitan","judul":"Terbitan","sub":"Volume dan nomor; artikel ada di tab","cols":["kode","nama","tahun","tgl","#narti","status"],"anak":[{"tb":"artikel","cols":["nama","penulis","halaman","status"]}]},
+  "m_artikel": {"tb":"artikel","judul":"Artikel","sub":"Artikel terbit: halaman, DOI, dan tautan PDF","cols":["kode","nama","penulis","terbitan_id","halaman","doi","status"]},
+  "m_bagian": {"tb":"bagian","judul":"Bagian","sub":"Kategori artikel jurnal"},
+  "m_pengguna": {"tb":"pengguna","judul":"Pengguna","sub":"Akun mendaftar sendiri; admin mengatur peran dan status","cols":["nama","email","afiliasi","peran","status"],"filter":["peran","status"]},
+  "m_jurnal": {"tb":"jurnal","judul":"Jurnal","sub":"Identitas jurnal yang tampil di situs publik","cols":["kode","nama","singkatan","issn","penerbit"]}
+};
+
+var appHitung = {
+  "review": {"tb":"naskah","t":"Review","fmt":"angka","n":"penugasan"},
+  "narti": {"tb":"terbitan","t":"Artikel","fmt":"angka","n":"artikel"}
+};
+
+var appCetak = {
+  "terima": {"judul":"Tanda Terima Naskah","kop":"ringkas","tb":"naskah","nomor":"nomor","tanggal":"tgl","meta":["nama","penulis_id","bagian_id","status"],"ttd":[["Penulis","",""],["Redaksi","","Editor"]],"catatan":["Naskah diterima untuk diproses sesuai kebijakan jurnal."]},
+  "review": {"judul":"Lembar Review","kop":"ringkas","tb":"penugasan","nomor":"nama","tanggal":"tgl","meta":["naskah_id","reviewer_id","ronde","rekomendasi","status"],"ttd":[["Reviewer","",""]],"catatan":["Komentar lengkap ada di aplikasi."]}
+};
+
+var appLaporan = {
+  "status": {"judul":"Naskah per Status","sub":"Jumlah naskah pada tiap tahap","tb":"naskah","per":"status","pJudul":"Status","kolom":[["Naskah"]]},
+  "bulanan": {"judul":"Naskah Masuk per Bulan","sub":"Chip memilih status","tb":"naskah","per":"tgl","pJudul":"Bulan","kolom":[["Naskah"]],"chip":"status"},
+  "terbitan": {"judul":"Artikel per Terbitan","sub":"Jumlah artikel tiap terbitan","tb":"artikel","per":"terbitan_id","pJudul":"Terbitan","kolom":[["Artikel"]]},
+  "reviewer": {"judul":"Beban Reviewer","sub":"Jumlah tugas review per reviewer; chip memilih status","tb":"penugasan","per":"reviewer_id","pJudul":"Reviewer","kolom":[["Tugas"]],"chip":"status"}
+};
+
+var appBeranda = {
+  "istilah": "Naskah",
+  "tunggu": "Diajukan",
+  "tungguTeks": "menunggu penugasan reviewer",
+  "slides": [
+    {"kelas":"v0","art":"buku","judul":"Sistem Jurnal","teks":"Kirim naskah, pantau review, dan terbitkan artikel dari satu aplikasi.","tombol":[["Buka Dashboard","dashboard"],["Daftar Naskah","m_naskah-m_naskah"]]},
+    {"kelas":"v1","art":"edu","pill":"Editorial","judul":"Dari pengiriman sampai terbit","teks":"Penulis mengirim, editor menugaskan reviewer, reviewer menilai tanpa mengetahui penulis. Saat ini {tunggu} naskah {tungguTeks}.","tombol":[["Naskah","m_naskah-m_naskah"],["Naskah per Status","lap-status"]]},
+    {"kelas":"v2","art":"laporan","pill":"Terbitan","judul":"Artikel terbit tampil di situs publik","teks":"{naskah} naskah tercatat. Artikel pada terbitan yang diterbitkan muncul di situs pembaca dengan metadata Google Scholar.","tombol":[["Terbitan","m_terbitan-m_terbitan"],["Artikel per Terbitan","lap-terbitan"]]}
+  ],
+  "kpi": [
+    {"nama":"Jumlah Naskah","icon":"file","tb":"naskah"},
+    {"nama":"Tugas Review","icon":"edu","tb":"penugasan"},
+    {"nama":"Artikel","icon":"buku","tb":"artikel"},
+    {"nama":"Terbitan","icon":"calendar","tb":"terbitan"}
+  ],
+  "kpi2": [
+    {"nama":"Menunggu Reviewer","icon":"bel","tunggu":1},
+    {"nama":"Dalam Review","icon":"edu","tb":"naskah","saring":{"status":"Dalam Review"}},
+    {"nama":"Diterima","icon":"check","tb":"naskah","saring":{"status":"Diterima"}},
+    {"nama":"Terbit","icon":"buku","tb":"naskah","saring":{"status":"Terbit"}}
+  ],
+  "bar": {"judul":"Artikel per Terbitan","tb":"terbitan","per":"nama","jumlah":"#narti","satuan":"artikel"},
+  "terbaru": {"tb":"naskah","tgl":"tgl","kolom":["tgl","nomor","nama","status"]},
+  "alur": {"judul":"Alur editorial","teks":"Setiap naskah melewati tahap yang sama; hak akses ditegakkan server.","langkah":[["Diajukan","Penulis mengirim naskah; editor menugaskan reviewer."],["Dalam Review","Reviewer menerima tugas lalu mengisi rekomendasi dan komentar."],["Keputusan","Editor memutuskan: revisi, diterima, atau ditolak."],["Terbit","Naskah diterbitkan pada sebuah terbitan dan tampil di situs publik."]]}
+};
+
+var menuData = {
+  "rute": { "beranda": "beranda/beranda/1", "dashboard": "beranda/dashboard/1", "profil": "beranda/profil/1", "m_naskah-m_naskah": "m_naskah/m_naskah/1", "m_penugasan-m_penugasan": "m_penugasan/m_penugasan/1", "m_terbitan-m_terbitan": "m_terbitan/m_terbitan/1", "m_artikel-m_artikel": "m_artikel/m_artikel/1", "m_bagian-m_bagian": "m_bagian/m_bagian/1", "m_pengguna-m_pengguna": "m_pengguna/m_pengguna/1", "m_jurnal-m_jurnal": "m_jurnal/m_jurnal/1", "lap-status": "lap/status/1", "lap-bulanan": "lap/bulanan/semua", "lap-terbitan": "lap/terbitan/1", "lap-reviewer": "lap/reviewer/semua" },
+  "nav": [
+    {"id":1,"parent_id":0,"slot":1,"nama":"Beranda","singkat":"Beranda","deskripsi":"","url":"beranda","ikon":"house"},
+    {"id":2,"parent_id":0,"slot":3,"nama":"Dashboard","singkat":"Dashboard","deskripsi":"Ringkasan data","url":"dashboard","ikon":"menu"},
+    {"id":3,"parent_id":0,"slot":2,"nama":"Editorial","singkat":"Editorial","deskripsi":"","url":"","ikon":"edu"},
+    {"id":4,"parent_id":3,"nama":"Naskah","singkat":"Naskah","deskripsi":"Naskah, reviewer, dan diskusi","url":"m_naskah-m_naskah","ikon":""},
+    {"id":5,"parent_id":3,"nama":"Tugas Review","singkat":"Tugas Review","deskripsi":"Penugasan review","url":"m_penugasan-m_penugasan","ikon":"","peran":["Admin","Editor","Reviewer"]},
+    {"id":6,"parent_id":0,"slot":4,"nama":"Terbitan","singkat":"Terbitan","deskripsi":"","url":"","ikon":"buku","peran":["Admin","Editor"]},
+    {"id":7,"parent_id":6,"nama":"Terbitan","singkat":"Terbitan","deskripsi":"Volume dan nomor","url":"m_terbitan-m_terbitan","ikon":""},
+    {"id":8,"parent_id":6,"nama":"Artikel","singkat":"Artikel","deskripsi":"Artikel terbit","url":"m_artikel-m_artikel","ikon":""},
+    {"id":9,"parent_id":0,"slot":4,"nama":"Pengaturan","singkat":"Pengaturan","deskripsi":"","url":"","ikon":"setting","peran":["Admin","Editor"]},
+    {"id":10,"parent_id":9,"nama":"Jurnal","singkat":"Jurnal","deskripsi":"Identitas jurnal","url":"m_jurnal-m_jurnal","ikon":""},
+    {"id":11,"parent_id":9,"nama":"Bagian","singkat":"Bagian","deskripsi":"Kategori artikel","url":"m_bagian-m_bagian","ikon":""},
+    {"id":12,"parent_id":9,"nama":"Pengguna","singkat":"Pengguna","deskripsi":"Akun dan peran","url":"m_pengguna-m_pengguna","ikon":""},
+    {"id":13,"parent_id":0,"slot":4,"nama":"Laporan","singkat":"Laporan","deskripsi":"","url":"","ikon":"chart","peran":["Admin","Editor"]},
+    {"id":14,"parent_id":13,"nama":"Naskah per Status","singkat":"Per Status","deskripsi":"","url":"lap-status","ikon":""},
+    {"id":15,"parent_id":13,"nama":"Naskah per Bulan","singkat":"Per Bulan","deskripsi":"","url":"lap-bulanan","ikon":""},
+    {"id":16,"parent_id":13,"nama":"Artikel per Terbitan","singkat":"Per Terbitan","deskripsi":"","url":"lap-terbitan","ikon":""},
+    {"id":17,"parent_id":13,"nama":"Beban Reviewer","singkat":"Reviewer","deskripsi":"","url":"lap-reviewer","ikon":""},
+    {"id":18,"parent_id":0,"slot":5,"nama":"Profil","singkat":"Profil","deskripsi":"Akun dan hak akses","url":"profil","ikon":"person"}
+  ]
+};

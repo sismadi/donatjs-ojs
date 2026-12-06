@@ -1,0 +1,44 @@
+/* cetak/cetak.css - gaya dokumen cetak (cetak.js). Pustaka bersama: ubah hanya di sumbernya.
+   Mobile first; warna hanya dari variabel tema style.css (tanpa hex baru). Kertas A4 tegak lewat halaman bernama "dok",
+   karena aturan @page di style.css (A4 lanskap) khusus laporan tabel. Berkas ini dimuat SETELAH style.css (index.html): Chromium menentukan @page menurut urutan muat, bukan menurut nama. */
+.dok { max-width: 210mm; margin: 0 auto; padding: 16px; background: var(--pCard); color: var(--pTextColor); border: 1px solid var(--pBorder); box-shadow: 0 0 10px var(--pShadow); font-size: .9rem; line-height: 1.5; }
+.dok p, .dok dl, .dok dd, .dok ul { margin: 0; }
+.dok h1 { margin: 0 0 4px; font-size: 1.25rem; text-transform: uppercase; }
+.dok h2 { margin: 0; font-size: 1.1rem; }
+
+.dok-atas { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px 24px; padding-bottom: 12px; margin-bottom: 12px; border-bottom: 2px solid var(--pBorder); }
+.dok-kop { display: flex; align-items: center; gap: 12px; flex: 1 1 260px; }
+.dok-kop img, .dok-kop svg { width: 64px; height: 64px; flex: 0 0 auto; }
+.dok-kop p { font-size: .75rem; line-height: 1.35; color: var(--pMuted); }
+.dok-judul { text-align: right; }
+@media screen and (max-width: 450px) { .dok-judul { text-align: left; } }
+
+.dok .dok-meta { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 4px 16px; margin-bottom: 12px; }
+.dok-meta > div, .dok-ring > div { display: flex; gap: 8px; }
+.dok dt { color: var(--pMuted); }
+.dok dt::after { content: ':'; }
+.dok dd { font-weight: 600; }
+.dok .dok-ring { width: max-content; max-width: 100%; margin: 8px 0 0 auto; }
+.dok-ring > div { justify-content: space-between; gap: 24px; }
+.dok-terb { margin-top: 8px; }
+.dok-foot { margin-top: 8px; font-size: .75rem; color: var(--pMuted); }
+
+.dok .table { margin-top: 0; font-size: inherit; color: inherit; }
+.dok .table tr, .dok .table tr:nth-child(even) { background: transparent; }
+.dok .table th { height: auto; background: var(--pLightColor); border-bottom: 1px solid var(--pBorder); }
+.dok .table td { border-bottom: 1px solid var(--pBorder); }
+
+.dok-ttd { display: flex; justify-content: space-around; gap: 16px; margin-top: 24px; text-align: center; }
+.dok-ttd > div { flex: 1 1 0; max-width: 220px; }
+.dok-ttd b { display: block; min-height: 1.5em; margin: 4em 8px 0; border-bottom: 1px solid var(--pMuted); }
+.dok-cat { margin-top: 20px; font-size: .75rem; line-height: 1.4; color: var(--pMuted); }
+.dok-cat ul { padding-left: 16px; }
+
+@page dok { size: A4 portrait; margin: 12mm; }
+@page tabel { size: A4 landscape; margin: 12mm; }
+@media print {
+  .dok { page: dok; max-width: none; padding: 0; border: 0; box-shadow: none; }
+  .dok.dok-tabel { page: tabel; }   /* tabel lebar: A4 lanskap, kop dan judul tetap templat dok */
+  /* struktur tabel di kertas (bukan kartu bertumpuk) ada di style.css untuk semua tabel; di sini hanya jarak sel yang lebih longgar */
+  .dok .table th, .dok .table td { padding: 4px 6px; }
+}

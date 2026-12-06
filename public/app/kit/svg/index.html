@@ -1,0 +1,340 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Penerapan Ikon SVG</title>
+<link rel="stylesheet" href="svg.css">
+<style>
+:root {
+    --pColor: #47B4ED;
+    --pLightColor: #8be0ff;
+    --bg: #0f172a;
+    --card: #1e293b;
+    --line: #334155;
+    --text: #e2e8f0;
+    --muted: #94a3b8;
+}
+* { box-sizing: border-box; }
+body {
+    margin: 0;
+    font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.5;
+}
+header {
+    padding: 32px 20px 12px;
+    text-align: center;
+}
+header h1 { margin: 0 0 6px; font-size: 1.9rem; }
+header p { margin: 0; color: var(--muted); }
+main { max-width: 1100px; margin: 0 auto; padding: 12px 20px 60px; }
+section { margin-top: 32px; }
+h2 {
+    font-size: 1.1rem;
+    margin: 0 0 12px;
+    padding-bottom: 6px;
+    border-bottom: 1px solid var(--line);
+}
+.grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(110px, 1fr));
+    gap: 12px;
+}
+.cell {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 14px 6px 10px;
+    text-align: center;
+    font-size: 0.75rem;
+    color: var(--muted);
+}
+.cell .di-svg { display: block; margin: 0 auto 8px; }
+.demo-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 14px;
+    align-items: flex-end;
+}
+.demo {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 14px 16px 10px;
+    text-align: center;
+    font-size: 0.75rem;
+    color: var(--muted);
+}
+.demo .di-svg { display: block; margin: 0 auto 8px; }
+code {
+    background: #0b1220;
+    color: #7dd3fc;
+    padding: 1px 6px;
+    border-radius: 4px;
+    font-size: 0.78rem;
+}
+pre {
+    background: #0b1220;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 14px;
+    overflow-x: auto;
+    color: #cbd5e1;
+    font-size: 0.82rem;
+}
+.chips { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+.chip {
+    padding: 6px 14px;
+    border-radius: 999px;
+    border: 1px solid var(--line);
+    background: var(--card);
+    color: var(--muted);
+    font-size: 0.8rem;
+    cursor: pointer;
+}
+.chip.on { background: #4F46E5; border-color: #4F46E5; color: #fff; }
+.kat { margin: 22px 0 10px; font-size: 0.95rem; color: var(--text); }
+.kat small { color: var(--muted); font-weight: normal; }
+.cell { cursor: pointer; transition: border-color .2s, transform .2s; }
+.cell:hover { border-color: #4F46E5; transform: translateY(-2px); }
+.toast {
+    position: fixed;
+    left: 50%;
+    bottom: 24px;
+    transform: translate(-50%, 20px);
+    background: #0b1220;
+    border: 1px solid #4F46E5;
+    color: #e2e8f0;
+    padding: 8px 16px;
+    border-radius: 8px;
+    font-size: 0.85rem;
+    opacity: 0;
+    pointer-events: none;
+    transition: .25s;
+}
+.toast.show { opacity: 1; transform: translate(-50%, 0); }
+.toolbar { display: flex; gap: 10px; align-items: center; margin-bottom: 12px; }
+.toolbar input {
+    flex: 1;
+    padding: 10px 14px;
+    border-radius: 8px;
+    border: 1px solid var(--line);
+    background: var(--card);
+    color: var(--text);
+    font-size: 0.95rem;
+}
+.btn-row { display: flex; gap: 10px; align-items: center; }
+.btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 18px;
+    border-radius: 8px;
+    border: 0;
+    background: #4F46E5;
+    color: #fff;
+    font-size: 0.95rem;
+    cursor: pointer;
+}
+.btn.alt { background: #0f766e; }
+.btn .di-svg { filter: none; }
+.btn:hover .di-svg .svg-p { stroke-dasharray: none; animation: none; filter: none; }
+</style>
+</head>
+<body>
+
+<header>
+    <h1>Penerapan Ikon SVG</h1>
+    <p>Pustaka ikon berbasis <code>&lt;img data-src="..."&gt;</code> yang otomatis diganti menjadi SVG</p>
+</header>
+
+<main>
+
+    <section>
+        <h2>1. Cara pakai</h2>
+        <pre>&lt;img data-src="nama/ukuran/warna/opasitas/animasi"&gt;
+
+nama      : kunci pada svgData (mis. github, bank, keuangan)
+ukuran    : 32  atau  32x32
+warna     : nama / hex / gradasi "#ff0080-#7928ca" (kosong = warna tema --pColor)
+opasitas  : 0 - 1
+animasi   : spin | float | pulse</pre>
+        <p style="color:var(--muted);font-size:.85rem">Arahkan kursor ke ikon untuk melihat efek garis berjalan (<code>walkStroke</code>).</p>
+    </section>
+
+    <section>
+        <h2>2. Ukuran</h2>
+        <div class="demo-row">
+            <div class="demo"><img data-src="house/24"><span>24</span></div>
+            <div class="demo"><img data-src="house/32"><span>32</span></div>
+            <div class="demo"><img data-src="house/48"><span>48</span></div>
+            <div class="demo"><img data-src="house/64"><span>64</span></div>
+            <div class="demo"><img data-src="house/96x96"><span>96x96</span></div>
+        </div>
+    </section>
+
+    <section>
+        <h2>3. Warna &amp; gradasi</h2>
+        <div class="demo-row">
+            <div class="demo"><img data-src="bel/48"><span>warna tema</span></div>
+            <div class="demo"><img data-src="bel/48/tomato"><span>tomato</span></div>
+            <div class="demo"><img data-src="bel/48/#22c55e"><span>#22c55e</span></div>
+            <div class="demo"><img data-src="bel/48/gold"><span>gold</span></div>
+            <div class="demo"><img data-src="bel/48/#ff0080-#7928ca"><span>gradasi</span></div>
+            <div class="demo"><img data-src="bel/48/orange-red"><span>orange-red</span></div>
+        </div>
+    </section>
+
+    <section>
+        <h2>4. Opasitas</h2>
+        <div class="demo-row">
+            <div class="demo"><img data-src="camera/48/#facc15/1"><span>1</span></div>
+            <div class="demo"><img data-src="camera/48/#facc15/0.7"><span>0.7</span></div>
+            <div class="demo"><img data-src="camera/48/#facc15/0.4"><span>0.4</span></div>
+            <div class="demo"><img data-src="camera/48/#facc15/0.2"><span>0.2</span></div>
+        </div>
+    </section>
+
+    <section>
+        <h2>5. Animasi</h2>
+        <div class="demo-row">
+            <div class="demo"><img data-src="setting/48/#a78bfa/1/spin"><span>spin</span></div>
+            <div class="demo"><img data-src="kinjeng/48/#34d399/1/float"><span>float</span></div>
+            <div class="demo"><img data-src="bel/48/#f472b6/1/pulse"><span>pulse</span></div>
+            <div class="demo"><img data-src="koin/48/gold/1/spin"><span>koin - spin</span></div>
+        </div>
+    </section>
+
+    <section>
+        <h2>6. Ikon komposit (beberapa layer)</h2>
+        <div class="demo-row">
+            <div class="demo"><img data-src="medsos/96"><span>medsos</span></div>
+            <div class="demo"><img data-src="medsos1/96"><span>medsos1</span></div>
+            <div class="demo"><img data-src="keuangan/96"><span>keuangan</span></div>
+            <div class="demo"><img data-src="keuangan/96/#22c55e"><span>keuangan (layer utama hijau)</span></div>
+            <div class="demo"><img data-src="composite_icon/96"><span>composite_icon</span></div>
+        </div>
+    </section>
+
+    <section>
+        <h2>7. Di dalam tombol</h2>
+        <div class="btn-row">
+            <button class="btn"><img data-src="download/18/white"> Unduh</button>
+            <button class="btn alt"><img data-src="upload/18/white"> Unggah</button>
+            <button class="btn"><img data-src="printer/18/white"> Cetak</button>
+            <button class="btn alt"><img data-src="save/18/white"> Simpan</button>
+        </div>
+    </section>
+
+    <section>
+        <h2>8. Katalog ikon</h2>
+        <div class="toolbar">
+            <input id="cari" type="search" placeholder="Cari ikon... (mis. bank, github)">
+            <span id="jumlah" style="color:var(--muted);font-size:.85rem"></span>
+        </div>
+        <div id="chips" class="chips"></div>
+        <p style="color:var(--muted);font-size:.8rem;margin:0 0 4px">Klik ikon untuk menyalin kode <code>&lt;img data-src="..."&gt;</code>.</p>
+        <div id="gallery"></div>
+        <div id="toast" class="toast">Disalin!</div>
+    </section>
+
+    <section>
+        <h2>9. Menambah ikon sendiri</h2>
+        <pre>// path sederhana
+addSVGLibrary('bintang', 'M12 2 15 9 22 9 16 14 18 22 12 17 6 22 8 14 2 9 9 9Z');
+
+// lalu di HTML
+&lt;img data-src="bintang/48/gold/1/pulse"&gt;</pre>
+        <div class="demo-row">
+            <div class="demo"><img data-src="bintang/48/gold/1/pulse"><span>bintang (ikon baru)</span></div>
+        </div>
+    </section>
+
+</main>
+
+<!-- data harus dimuat sebelum svg.js; semua script di akhir body agar document.body tersedia -->
+<script src="svg.data.js"></script>
+<script src="svg.js"></script>
+<script>
+    // ikon tambahan (contoh bagian 9)
+    addSVGLibrary('bintang', 'M12 2 15 9 22 9 16 14 18 22 12 17 6 22 8 14 2 9 9 9Z');
+
+    // katalog ikon per kategori (ikon yang belum terdaftar masuk "Lainnya")
+    const kategori = {
+        'Media sosial': ['x','twitter','facebook','whatsapp','instagram','linkedin','github','credly','orcid'],
+        'Logo & identitas': ['ktupad','bayam','donat','kinjeng','ixora','ws','piawai','fatih'],
+        'Antarmuka': ['house','person','menu','kebab','filter','search','plus','minus','check','pen','trush','eye','lock','setting','bel','scan','qrcode','upload','download','camera','printer','save','file','calendar','next','prev'],
+        'Bisnis & umum': ['chart','cart','card','envelope','geo','edu','mobile','android'],
+        'Keuangan': ['koin','uang','dompet','kalkulator','bar','pie','laporan','struk','bank','persen','neraca','database'],
+        'Diagram alir': ['terminal','process','decision','io','connector','ellipse'],
+        'Pengembangan': ['code','kode','design','arduino','buku','jabat'],
+        'Komposit': ['medsos','medsos1','keuangan','composite_icon']
+    };
+    // "keuangan" ada sebagai ikon komposit saja; hindari duplikat di kategori Keuangan
+    kategori['Keuangan'] = kategori['Keuangan'].filter(n => n !== 'keuangan');
+
+    const gallery = document.getElementById('gallery');
+    const chips = document.getElementById('chips');
+    const cari = document.getElementById('cari');
+    const jumlah = document.getElementById('jumlah');
+    const toast = document.getElementById('toast');
+    const semua = Object.keys(svgData).concat(['bintang']);
+    const terdaftar = new Set(Object.values(kategori).flat());
+    const lainnya = semua.filter(n => !terdaftar.has(n));
+    if (lainnya.length) kategori['Lainnya'] = lainnya;
+
+    let aktif = 'Semua';
+
+    function render() {
+        const f = cari.value.trim().toLowerCase();
+        let total = 0;
+        gallery.innerHTML = Object.entries(kategori).map(([kat, list]) => {
+            if (aktif !== 'Semua' && aktif !== kat) return '';
+            const ada = list.filter(n => n.toLowerCase().includes(f) && semua.includes(n));
+            if (!ada.length) return '';
+            total += ada.length;
+            const komposit = kat === 'Komposit';
+            return `<h3 class="kat">${kat} <small>(${ada.length})</small></h3>
+                <div class="grid">${ada.map(n =>
+                    `<div class="cell" data-name="${n}" title="Klik untuk menyalin">
+                        <img data-src="${n}/${komposit ? 64 : 40}"><div>${n}</div></div>`
+                ).join('')}</div>`;
+        }).join('');
+        jumlah.textContent = total + ' ikon';
+    }
+
+    function renderChips() {
+        chips.innerHTML = ['Semua', ...Object.keys(kategori)].map(k =>
+            `<button class="chip${k === aktif ? ' on' : ''}" data-k="${k}">${k}</button>`
+        ).join('');
+    }
+
+    chips.addEventListener('click', e => {
+        const b = e.target.closest('.chip');
+        if (!b) return;
+        aktif = b.dataset.k;
+        renderChips();
+        render();
+    });
+    cari.addEventListener('input', render);
+
+    gallery.addEventListener('click', e => {
+        const c = e.target.closest('.cell');
+        if (!c) return;
+        const kode = `<img data-src="${c.dataset.name}/32">`;
+        (navigator.clipboard ? navigator.clipboard.writeText(kode) : Promise.reject())
+            .catch(() => {})
+            .finally(() => {
+                toast.textContent = 'Disalin: ' + kode;
+                toast.classList.add('show');
+                setTimeout(() => toast.classList.remove('show'), 1600);
+            });
+    });
+
+    renderChips();
+    render();
+</script>
+</body>
+</html>

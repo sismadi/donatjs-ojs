@@ -1,0 +1,20 @@
+{
+  "name": "ojs-worker",
+  "version": "0.1.0",
+  "private": true,
+  "description": "OJS sederhana: Cloudflare Worker + D1 dengan antarmuka DonatJS Kit",
+  "type": "module",
+  "engines": { "node": ">=22.13" },
+  "scripts": {
+    "dev": "node --no-warnings scripts/dev.mjs --demo",
+    "dev:cf": "wrangler d1 migrations apply DB --local && wrangler dev",
+    "gen": "node scripts/gen-data.mjs",
+    "test": "node --no-warnings --test test/*.test.mjs",
+    "e2e": "node --no-warnings test/e2e.cjs",
+    "db:migrasi": "wrangler d1 migrations apply DB --remote",
+    "deploy": "wrangler deploy"
+  },
+  "devDependencies": {
+    "wrangler": "^4.0.0"
+  }
+}

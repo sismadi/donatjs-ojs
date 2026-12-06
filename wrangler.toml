@@ -1,0 +1,20 @@
+# wrangler.toml - Worker OJS. Isi database_id setelah: npx wrangler d1 create ojs
+name = "ojs"
+main = "src/index.js"
+compatibility_date = "2025-11-01"
+
+# berkas aplikasi (DonatJS) di /app/; permintaan lain (situs publik, /api/*) dijalankan Worker
+[assets]
+directory = "./public"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "ojs"
+database_id = "ISI_DENGAN_ID_D1_ANDA"
+migrations_dir = "migrations"
+
+[vars]
+# "buka" = siapa pun dapat mendaftar sebagai Penulis; "tutup" = akun hanya dibuat admin lewat scripts/buat-admin.mjs
+PENDAFTARAN = "buka"
+
+# Rahasia (tidak ditulis di sini): npx wrangler secret put JWT_SECRET   (acak, minimal 32 karakter)
