@@ -1,17 +1,17 @@
-/* Konfigurasi aplikasi OJS (data saja; tanpa kode). Dibaca modul bersama di kit/ (lihat kit/README.md).
+/* Konfigurasi aplikasi OJS dan OMP (data saja; tanpa kode). Dibaca modul bersama di kit/ (lihat kit/README.md).
    Skema tabel: ojs.data.js (dihasilkan dari src/schema.js). Data tinggal di D1 lewat Worker (appInfo.api, kit/api.js);
    hak akses dan penyaringan baris ditegakkan server, "peran" pada menu hanya menyembunyikan menu yang tidak relevan. */
 var appInfo = {
-  "nama": "Sistem Jurnal (OJS)",
+  "nama": "Sistem Jurnal dan Buku (OJS + OMP)",
   "organisasi": "Jurnal Contoh",
-  "deskripsi": "Pengelolaan naskah jurnal: pengiriman, penugasan reviewer, review buta, keputusan editor, dan penerbitan.",
+  "deskripsi": "Pengelolaan naskah jurnal dan monograf buku: pengiriman, penugasan reviewer, review buta, keputusan editor, penerbitan artikel, dan katalog buku.",
   "prefix": "ojs",
   "login": true,
   "api": "/api",
   "sembunyi": {
-    "*": {"diskusi": ["pengguna_id","tgl","status","keterangan"], "penugasan": ["ronde","tgl"]},
-    "Penulis": {"naskah": ["penulis_id","terbitan_id","keterangan"]},
-    "Reviewer": {"naskah": ["penulis_id","penulis_lain","terbitan_id","keterangan"], "penugasan": ["nama","keterangan"]}
+    "*": {"diskusi": ["pengguna_id","tgl","status","keterangan"], "penugasan": ["ronde","tgl"], "diskusi_buku": ["pengguna_id","tgl","status","keterangan"], "telaah": ["ronde","tgl"], "bab": ["status","keterangan"]},
+    "Penulis": {"naskah": ["penulis_id","terbitan_id","keterangan"], "monograf": ["penulis_id","keterangan"]},
+    "Reviewer": {"naskah": ["penulis_id","penulis_lain","terbitan_id","keterangan"], "penugasan": ["nama","keterangan"], "monograf": ["penulis_id","penulis_lain","keterangan"], "telaah": ["nama","keterangan"]}
   },
   "kop": {
     "logo": "",
@@ -34,6 +34,10 @@ var appModul = {
   "m_penugasan": {"tb":"penugasan","judul":"Tugas Review","sub":"Terima penugasan, isi rekomendasi dan komentar, lalu selesaikan","cols":["naskah_id","reviewer_id","ronde","tenggat","rekomendasi","status"],"filter":["status","rekomendasi"],"alur":["Ditugaskan","Diterima","Selesai"]},
   "m_terbitan": {"tb":"terbitan","judul":"Terbitan","sub":"Volume dan nomor; artikel ada di tab","cols":["kode","nama","tahun","tgl","#narti","status"],"anak":[{"tb":"artikel","cols":["nama","penulis","halaman","status"]}]},
   "m_artikel": {"tb":"artikel","judul":"Artikel","sub":"Artikel terbit: halaman, DOI, dan tautan PDF","cols":["kode","nama","penulis","terbitan_id","halaman","doi","status"]},
+  "m_monograf": {"tb":"monograf","judul":"Monograf","sub":"Naskah buku: pengiriman sampai terbit; telaah, bab, dan diskusi ada di tab","cols":["nomor","tgl","nama","penulis_id","seri_id","ronde","status"],"filter":["status","seri_id"],"alur":["Diajukan","Dalam Review","Diterima","Produksi","Terbit"],"anak":[{"tb":"telaah","cols":["reviewer_id","ronde","tenggat","rekomendasi","status"]},{"tb":"bab","cols":["urutan","nama","penulis","halaman"]},{"tb":"diskusi_buku","cols":["tgl","pengguna_id","pesan"]}]},
+  "m_telaah": {"tb":"telaah","judul":"Tugas Telaah Buku","sub":"Terima penugasan, isi rekomendasi dan komentar, lalu selesaikan","cols":["monograf_id","reviewer_id","ronde","tenggat","rekomendasi","status"],"filter":["status","rekomendasi"],"alur":["Ditugaskan","Diterima","Selesai"]},
+  "m_katalog": {"tb":"katalog","judul":"Katalog Buku","sub":"Buku terbit: ISBN, penerbit, format, harga, dan tautan PDF","cols":["kode","nama","penulis","isbn","tahun","format","status"],"filter":["status","format","seri_id"]},
+  "m_seri": {"tb":"seri","judul":"Seri Buku","sub":"Kelompok buku dalam katalog","cols":["kode","nama","issn","status"]},
   "m_bagian": {"tb":"bagian","judul":"Bagian","sub":"Kategori artikel jurnal"},
   "m_pengguna": {"tb":"pengguna","judul":"Pengguna","sub":"Akun mendaftar sendiri; admin mengatur peran dan status","cols":["nama","email","afiliasi","peran","status"],"filter":["peran","status"]},
   "m_jurnal": {"tb":"jurnal","judul":"Jurnal","sub":"Identitas jurnal yang tampil di situs publik","cols":["kode","nama","singkatan","issn","penerbit"]}
@@ -41,11 +45,14 @@ var appModul = {
 
 var appHitung = {
   "review": {"tb":"naskah","t":"Review","fmt":"angka","n":"penugasan"},
-  "narti": {"tb":"terbitan","t":"Artikel","fmt":"angka","n":"artikel"}
+  "narti": {"tb":"terbitan","t":"Artikel","fmt":"angka","n":"artikel"},
+  "nbab": {"tb":"monograf","t":"Bab","fmt":"angka","n":"bab"},
+  "nbuku": {"tb":"seri","t":"Buku","fmt":"angka","n":"katalog"}
 };
 
 var appCetak = {
   "terima": {"judul":"Tanda Terima Naskah","kop":"ringkas","tb":"naskah","nomor":"nomor","tanggal":"tgl","meta":["nama","penulis_id","bagian_id","status"],"ttd":[["Penulis","",""],["Redaksi","","Editor"]],"catatan":["Naskah diterima untuk diproses sesuai kebijakan jurnal."]},
+  "terima_buku": {"judul":"Tanda Terima Monograf","kop":"ringkas","tb":"monograf","nomor":"nomor","tanggal":"tgl","meta":["nama","penulis_id","seri_id","status"],"ttd":[["Penulis","",""],["Redaksi","","Editor"]],"catatan":["Monograf diterima untuk diproses sesuai kebijakan penerbit."]},
   "review": {"judul":"Lembar Review","kop":"ringkas","tb":"penugasan","nomor":"nama","tanggal":"tgl","meta":["naskah_id","reviewer_id","ronde","rekomendasi","status"],"ttd":[["Reviewer","",""]],"catatan":["Komentar lengkap ada di aplikasi."]}
 };
 
@@ -53,6 +60,8 @@ var appLaporan = {
   "status": {"judul":"Naskah per Status","sub":"Jumlah naskah pada tiap tahap","tb":"naskah","per":"status","pJudul":"Status","kolom":[["Naskah"]]},
   "bulanan": {"judul":"Naskah Masuk per Bulan","sub":"Chip memilih status","tb":"naskah","per":"tgl","pJudul":"Bulan","kolom":[["Naskah"]],"chip":"status"},
   "terbitan": {"judul":"Artikel per Terbitan","sub":"Jumlah artikel tiap terbitan","tb":"artikel","per":"terbitan_id","pJudul":"Terbitan","kolom":[["Artikel"]]},
+  "status_buku": {"judul":"Monograf per Status","sub":"Jumlah monograf pada tiap tahap","tb":"monograf","per":"status","pJudul":"Status","kolom":[["Monograf"]]},
+  "buku_seri": {"judul":"Buku per Seri","sub":"Jumlah buku dalam katalog tiap seri","tb":"katalog","per":"seri_id","pJudul":"Seri","kolom":[["Buku"]]},
   "reviewer": {"judul":"Beban Reviewer","sub":"Jumlah tugas review per reviewer; chip memilih status","tb":"penugasan","per":"reviewer_id","pJudul":"Reviewer","kolom":[["Tugas"]],"chip":"status"}
 };
 
@@ -83,11 +92,11 @@ var appBeranda = {
 };
 
 var menuData = {
-  "rute": { "beranda": "beranda/beranda/1", "dashboard": "beranda/dashboard/1", "profil": "beranda/profil/1", "m_naskah-m_naskah": "m_naskah/m_naskah/1", "m_penugasan-m_penugasan": "m_penugasan/m_penugasan/1", "m_terbitan-m_terbitan": "m_terbitan/m_terbitan/1", "m_artikel-m_artikel": "m_artikel/m_artikel/1", "m_bagian-m_bagian": "m_bagian/m_bagian/1", "m_pengguna-m_pengguna": "m_pengguna/m_pengguna/1", "m_jurnal-m_jurnal": "m_jurnal/m_jurnal/1", "lap-status": "lap/status/1", "lap-bulanan": "lap/bulanan/semua", "lap-terbitan": "lap/terbitan/1", "lap-reviewer": "lap/reviewer/semua" },
+  "rute": { "beranda": "beranda/beranda/1", "dashboard": "beranda/dashboard/1", "profil": "beranda/profil/1", "m_naskah-m_naskah": "m_naskah/m_naskah/1", "m_penugasan-m_penugasan": "m_penugasan/m_penugasan/1", "m_terbitan-m_terbitan": "m_terbitan/m_terbitan/1", "m_artikel-m_artikel": "m_artikel/m_artikel/1", "m_bagian-m_bagian": "m_bagian/m_bagian/1", "m_pengguna-m_pengguna": "m_pengguna/m_pengguna/1", "m_jurnal-m_jurnal": "m_jurnal/m_jurnal/1", "lap-status": "lap/status/1", "lap-bulanan": "lap/bulanan/semua", "lap-terbitan": "lap/terbitan/1", "lap-reviewer": "lap/reviewer/semua", "m_monograf-m_monograf": "m_monograf/m_monograf/1", "m_telaah-m_telaah": "m_telaah/m_telaah/1", "m_katalog-m_katalog": "m_katalog/m_katalog/1", "m_seri-m_seri": "m_seri/m_seri/1", "lap-status_buku": "lap/status_buku/1", "lap-buku_seri": "lap/buku_seri/1" },
   "nav": [
     {"id":1,"parent_id":0,"slot":1,"nama":"Beranda","singkat":"Beranda","deskripsi":"","url":"beranda","ikon":"house"},
     {"id":2,"parent_id":0,"slot":3,"nama":"Dashboard","singkat":"Dashboard","deskripsi":"Ringkasan data","url":"dashboard","ikon":"menu"},
-    {"id":3,"parent_id":0,"slot":2,"nama":"Editorial","singkat":"Editorial","deskripsi":"","url":"","ikon":"edu"},
+    {"id":3,"parent_id":0,"slot":2,"nama":"Jurnal","singkat":"Jurnal","deskripsi":"","url":"","ikon":"edu"},
     {"id":4,"parent_id":3,"nama":"Naskah","singkat":"Naskah","deskripsi":"Naskah, reviewer, dan diskusi","url":"m_naskah-m_naskah","ikon":""},
     {"id":5,"parent_id":3,"nama":"Tugas Review","singkat":"Tugas Review","deskripsi":"Penugasan review","url":"m_penugasan-m_penugasan","ikon":"","peran":["Admin","Editor","Reviewer"]},
     {"id":6,"parent_id":0,"slot":4,"nama":"Terbitan","singkat":"Terbitan","deskripsi":"","url":"","ikon":"buku","peran":["Admin","Editor"]},
@@ -102,6 +111,13 @@ var menuData = {
     {"id":15,"parent_id":13,"nama":"Naskah per Bulan","singkat":"Per Bulan","deskripsi":"","url":"lap-bulanan","ikon":""},
     {"id":16,"parent_id":13,"nama":"Artikel per Terbitan","singkat":"Per Terbitan","deskripsi":"","url":"lap-terbitan","ikon":""},
     {"id":17,"parent_id":13,"nama":"Beban Reviewer","singkat":"Reviewer","deskripsi":"","url":"lap-reviewer","ikon":""},
+    {"id":19,"parent_id":0,"slot":2,"nama":"Buku","singkat":"Buku","deskripsi":"","url":"","ikon":"buku"},
+    {"id":20,"parent_id":19,"nama":"Monograf","singkat":"Monograf","deskripsi":"Naskah buku, telaah, bab, dan diskusi","url":"m_monograf-m_monograf","ikon":""},
+    {"id":21,"parent_id":19,"nama":"Tugas Telaah","singkat":"Tugas Telaah","deskripsi":"Penugasan telaah buku","url":"m_telaah-m_telaah","ikon":"","peran":["Admin","Editor","Reviewer"]},
+    {"id":22,"parent_id":19,"nama":"Katalog","singkat":"Katalog","deskripsi":"Buku terbit","url":"m_katalog-m_katalog","ikon":"","peran":["Admin","Editor"]},
+    {"id":23,"parent_id":9,"nama":"Seri Buku","singkat":"Seri","deskripsi":"Kelompok buku","url":"m_seri-m_seri","ikon":""},
+    {"id":24,"parent_id":13,"nama":"Monograf per Status","singkat":"Monograf","deskripsi":"","url":"lap-status_buku","ikon":""},
+    {"id":25,"parent_id":13,"nama":"Buku per Seri","singkat":"Buku per Seri","deskripsi":"","url":"lap-buku_seri","ikon":""},
     {"id":18,"parent_id":0,"slot":5,"nama":"Profil","singkat":"Profil","deskripsi":"Akun dan hak akses","url":"profil","ikon":"person"}
   ]
 };

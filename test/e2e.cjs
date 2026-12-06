@@ -90,6 +90,22 @@ async function masuk(p, base, email) {
     const art = await (await pb.request.get(base + link)).text();
     assert.match(art, /name="citation_title" content="Pengaruh Pupuk Organik"/);
 
+    // OMP: penulis mengirim monograf; form menyembunyikan penulis; editor melihat; reviewer belum (belum ditugaskan)
+    assert.equal((await pa.locator('#leftmenu').innerText()).includes('Buku'), true, 'menu penulis memuat grup Buku');
+    await pa.goto(base + '/app/?m_monograf/m_monograf/1');
+    await pa.getByRole('button', { name: 'Tambah', exact: true }).click();
+    await pa.fill('#nama', 'Monograf Tanah Gambut'); await pa.fill('#subjudul', 'Studi Kasus'); await pa.fill('#abstrak', 'Ringkasan buku.');
+    assert.equal(await pa.locator('#panel-container #penulis_id:visible').count(), 0, 'penulis tidak melihat penulis_id pada form monograf');
+    await pa.getByRole('button', { name: 'Insert', exact: true }).click(); await pa.waitForTimeout(600);
+    assert.match(await cell(pa), /MG-\d{4}-0001 .*Monograf Tanah Gambut Penulis Contoh .*Diajukan/);
+    await pe.goto(base + '/app/?m_monograf/m_monograf/1'); await pe.waitForTimeout(500);
+    assert.match(await cell(pe), /Monograf Tanah Gambut/);
+    await pe.goto(base + '/app/?m_katalog/m_katalog/1'); await pe.waitForTimeout(400);
+    assert.ok((await pe.locator('body').innerText()).includes('Katalog Buku'), 'editor membuka katalog');
+    await pr.goto(base + '/app/?m_monograf/m_monograf/1'); await pr.waitForTimeout(500);
+    assert.equal(await pr.locator('table tbody tr').filter({ hasText: 'Monograf Tanah Gambut' }).count(), 0, 'reviewer belum melihat monograf');
+    assert.match(await (await pb.request.get(base + '/buku')).text(), /Belum ada buku terbit/);
+
     // keluar membersihkan data dan sesi
     await pa.getByRole('button', { name: 'Keluar', exact: true }).click(); await pa.waitForSelector('#au-email');
     assert.equal(await pa.evaluate(() => dataset.naskah.data.length), 0, 'dataset dikosongkan saat keluar');

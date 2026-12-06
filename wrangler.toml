@@ -1,5 +1,5 @@
 # wrangler.toml - Worker OJS. Isi database_id setelah: npx wrangler d1 create ojs
-name = "donatjs-ojs"
+name = "ojs"
 main = "src/index.js"
 compatibility_date = "2025-11-01"
 
@@ -9,8 +9,8 @@ directory = "./public"
 
 [[d1_databases]]
 binding = "DB"
-database_name = "donatjs-ojs"
-database_id = "8d492e9c-a784-4feb-b23a-1da231fbe9e7"
+database_name = "ojs"
+database_id = "ISI_DENGAN_ID_D1_ANDA"
 migrations_dir = "migrations"
 
 [vars]

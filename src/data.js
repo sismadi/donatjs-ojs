@@ -1,4 +1,4 @@
-// data.js - akses data OJS: baca per peran, validasi, aturan tulis, dan alur editorial.
+// data.js - akses data OJS dan OMP: baca per peran, validasi, aturan tulis, dan alur editorial.
 // Semua keputusan hak akses ada di sini (server); menu dan form di peramban hanya kemudahan.
 // Nama tabel dan kolom di SQL selalu berasal dari schema.js, tidak pernah dari masukan pengguna.
 
@@ -23,7 +23,13 @@ const DEPENDEN = {
   penugasan: [],
   diskusi: [],
   artikel: [],
-  jurnal: []
+  jurnal: [],
+  seri: ['monograf', 'katalog'],
+  monograf: ['telaah', 'diskusi_buku', 'bab', 'katalog'],
+  telaah: [],
+  diskusi_buku: [],
+  bab: [],
+  katalog: []
 };
 
 // ---------------------------------------------------------------- baca
@@ -31,22 +37,26 @@ const DEPENDEN = {
 // WHERE untuk tabel tb menurut peran; mengembalikan [sql, parameter]
 function lingkup(tb, u) {
   const staf = adaStaf(u), penulis = u.peran === 'Penulis';
-  const milikPenulis = 'naskah_id IN (SELECT id FROM naskah WHERE penulis_id = ?)';
+  const pt = PERAN_TABEL[tb];
+  if (pt) {
+    const [M, p] = pt;
+    const milik = `${M.fk} IN (SELECT id FROM ${M.induk} WHERE penulis_id = ?)`;
+    if (staf) { return ['1=1', []]; }
+    if (p === 'induk') { return penulis ? ['penulis_id = ?', [u.id]] : [`id IN (SELECT ${M.fk} FROM ${M.tugas} WHERE reviewer_id = ? AND status <> 'Ditolak')`, [u.id]]; }
+    if (p === 'tugas') { return penulis ? ["status = 'Selesai' AND " + milik, [u.id]] : ['reviewer_id = ?', [u.id]]; }
+    return penulis ? [milik, [u.id]] : ['0=1', []];
+  }
   switch (tb) {
-    case 'jurnal': case 'bagian': return ['1=1', []];
+    case 'jurnal': case 'bagian': case 'seri': return ['1=1', []];
     case 'pengguna': return staf ? ['1=1', []] : ["(id = ? OR peran IN ('Admin','Editor'))", [u.id]];
     case 'terbitan': return staf ? ['1=1', []] : ["status = 'Terbit'", []];
-    case 'naskah':
-      if (staf) { return ['1=1', []]; }
-      return penulis ? ['penulis_id = ?', [u.id]] : ["id IN (SELECT naskah_id FROM penugasan WHERE reviewer_id = ? AND status <> 'Ditolak')", [u.id]];
-    case 'penugasan':
-      if (staf) { return ['1=1', []]; }
-      return penulis ? ["status = 'Selesai' AND " + milikPenulis, [u.id]] : ['reviewer_id = ?', [u.id]];
-    case 'diskusi':
-      if (staf) { return ['1=1', []]; }
-      return penulis ? [milikPenulis, [u.id]] : ['0=1', []];
     case 'artikel':
       return staf ? ['1=1', []] : ["status = 'Terbit' AND terbitan_id IN (SELECT id FROM terbitan WHERE status = 'Terbit')", []];
+    case 'katalog': return staf ? ['1=1', []] : ["status = 'Terbit'", []];
+    case 'bab':
+      if (staf) { return ['1=1', []]; }
+      return penulis ? ['monograf_id IN (SELECT id FROM monograf WHERE penulis_id = ?)', [u.id]]
+        : ["monograf_id IN (SELECT monograf_id FROM telaah WHERE reviewer_id = ? AND status <> 'Ditolak')", [u.id]];
     default: throw new Galat('Tabel tidak dikenal', 404);
   }
 }
@@ -55,14 +65,14 @@ function lingkup(tb, u) {
 function bentuk(tb, u, r) {
   const staf = adaStaf(u);
   if (tb === 'pengguna' && !staf && r.id !== u.id) { r.email = ''; r.afiliasi = ''; r.keterangan = ''; }
-  if (tb === 'naskah' && !staf) {
+  const pt = PERAN_TABEL[tb];
+  if (pt && !staf) {
     r.keterangan = '';
-    if (u.peran === 'Reviewer') { r.penulis_id = null; r.penulis_lain = ''; }
+    if (pt[1] === 'induk' && u.peran === 'Reviewer') { r.penulis_id = null; r.penulis_lain = ''; }
+    if (pt[1] === 'tugas' && u.peran === 'Penulis') { r.reviewer_id = null; r.komentar_editor = ''; }
   }
-  if (tb === 'penugasan' && !staf) {
-    r.keterangan = '';
-    if (u.peran === 'Penulis') { r.reviewer_id = null; r.komentar_editor = ''; }
-  }
+  if (tb === 'bab' && !staf) { r.keterangan = ''; if (u.peran === 'Reviewer') { r.penulis = ''; } }
+  if (tb === 'katalog' && !staf) { r.keterangan = ''; }
   return r;
 }
 
@@ -239,10 +249,11 @@ ATURAN.pengguna = {
   }
 };
 
-// ---------------------------------------------------------------- naskah dan alur editorial
+// ---------------------------------------------------------------- modul editorial (naskah jurnal dan monograf buku)
+// Satu pabrik aturan dipakai dua kali: OJS (naskah, penugasan, diskusi) dan OMP (monograf, telaah, diskusi_buku).
+// alur: dari status -> ke status: peran ('staf' | 'penulis' = pemilik atau staf), pra = prasyarat, ronde = naikkan ronde
 
-// dari status -> ke status: peran ('staf' | 'penulis' = pemilik atau staf), pra = prasyarat, ronde = naikkan ronde
-const ALUR = {
+const ALUR_OJS = {
   'Diajukan': { 'Dalam Review': { peran: 'staf', pra: 'reviewer' }, 'Ditolak': { peran: 'staf' } },
   'Dalam Review': { 'Revisi': { peran: 'staf', pra: 'selesai' }, 'Diterima': { peran: 'staf', pra: 'selesai' }, 'Ditolak': { peran: 'staf' } },
   'Revisi': { 'Diajukan': { peran: 'penulis', ronde: 1 }, 'Ditolak': { peran: 'staf' } },
@@ -250,170 +261,258 @@ const ALUR = {
   'Ditolak': { 'Diajukan': { peran: 'staf' } },
   'Terbit': { 'Diterima': { peran: 'staf' } }
 };
-const BOLEH_PENULIS = ['nama', 'penulis_lain', 'bagian_id', 'abstrak', 'kata_kunci', 'tautan'];
-const BOLEH_STAF = [...BOLEH_PENULIS, 'penulis_id', 'terbitan_id', 'keterangan', 'tgl'];
+const ALUR_OMP = {
+  'Diajukan': { 'Dalam Review': { peran: 'staf', pra: 'reviewer' }, 'Ditolak': { peran: 'staf' } },
+  'Dalam Review': { 'Revisi': { peran: 'staf', pra: 'selesai' }, 'Diterima': { peran: 'staf', pra: 'selesai' }, 'Ditolak': { peran: 'staf' } },
+  'Revisi': { 'Diajukan': { peran: 'penulis', ronde: 1 }, 'Ditolak': { peran: 'staf' } },
+  'Diterima': { 'Produksi': { peran: 'staf' }, 'Revisi': { peran: 'staf' } },
+  'Produksi': { 'Terbit': { peran: 'staf' }, 'Diterima': { peran: 'staf' } },
+  'Ditolak': { 'Diajukan': { peran: 'staf' } },
+  'Terbit': { 'Produksi': { peran: 'staf' } }
+};
 
-async function efekTerbit(env, naskah, m) {
+const penulisGabung = async (env, induk, m) => {
+  const pg = induk.penulis_id ? await ambil(env, 'pengguna', induk.penulis_id) : null;
+  return [pg && pg.nama, ...String(m.penulis_lain || '').split(/[;\n]/).map((s) => s.trim())].filter(Boolean).join('; ');
+};
+
+async function efekTerbitArtikel(env, naskah, m) {
   const tb = await ambil(env, 'terbitan', m.terbitan_id);
   if (!tb) { throw new Galat('Terbitan tidak ditemukan'); }
-  const pg = naskah.penulis_id ? await ambil(env, 'pengguna', naskah.penulis_id) : null;
-  const penulis = [pg && pg.nama, ...String(m.penulis_lain || '').split(/[;\n]/).map((s) => s.trim())].filter(Boolean).join('; ');
-  const f = { nama: m.nama, naskah_id: naskah.id, terbitan_id: m.terbitan_id, bagian_id: m.bagian_id ?? null, penulis, abstrak: m.abstrak || '', kata_kunci: m.kata_kunci || '', tgl: tb.tgl || hariIni(), status: 'Terbit' };
+  const f = { nama: m.nama, naskah_id: naskah.id, terbitan_id: m.terbitan_id, bagian_id: m.bagian_id ?? null, penulis: await penulisGabung(env, naskah, m), abstrak: m.abstrak || '', kata_kunci: m.kata_kunci || '', tgl: tb.tgl || hariIni(), status: 'Terbit' };
   const ada = await env.DB.prepare('SELECT id FROM artikel WHERE naskah_id = ?').bind(naskah.id).first();
   return ada ? [stUpdate(env, 'artikel', ada.id, f)] : [stInsert(env, 'artikel', { ...f, kode: 'A-' + (naskah.nomor || naskah.id) })];
 }
 
-ATURAN.naskah = {
-  async buat(c) {
-    const staf = adaStaf(c.u);
-    if (!staf && c.u.peran !== 'Penulis') { throw new Galat('Hanya penulis atau editor yang dapat mengirim naskah', 403); }
-    const o = bersihkan('naskah', c.data);
-    if (!o.nama) { throw new Galat('Judul naskah wajib diisi'); }
-    const penulis = staf ? o.penulis_id : c.u.id;
-    if (!penulis) { throw new Galat('Pilih penulis naskah'); }
-    const isi = {
-      nomor: '', tgl: hariIni(), nama: o.nama, penulis_id: penulis, penulis_lain: o.penulis_lain ?? '', bagian_id: o.bagian_id ?? null,
-      abstrak: o.abstrak ?? '', kata_kunci: o.kata_kunci ?? '', tautan: o.tautan ?? '', ronde: 1, status: 'Diajukan'
-    };
-    if (staf && o.keterangan) { isi.keterangan = o.keterangan; }
-    await cekRef(c.env, 'naskah', isi);
-    await c.env.DB.batch([
-      stInsert(c.env, 'naskah', isi),
-      c.env.DB.prepare("UPDATE naskah SET nomor = 'NS-' || substr(tgl, 1, 4) || '-' || printf('%04d', id) WHERE id = last_insert_rowid()")
-    ]);
+async function efekTerbitKatalog(env, mono, m) {
+  const f = { nama: m.nama, monograf_id: mono.id, seri_id: m.seri_id ?? null, penulis: await penulisGabung(env, mono, m), abstrak: m.abstrak || '', kata_kunci: m.kata_kunci || '', status: 'Terbit' };
+  const ada = await env.DB.prepare('SELECT id FROM katalog WHERE monograf_id = ?').bind(mono.id).first();
+  if (ada) { return [stUpdate(env, 'katalog', ada.id, f)]; }
+  const jr = await env.DB.prepare('SELECT penerbit FROM jurnal ORDER BY id LIMIT 1').first();
+  const tgl = hariIni();
+  return [stInsert(env, 'katalog', { ...f, kode: 'B-' + (mono.nomor || mono.id), penerbit: (jr && jr.penerbit) || '', tahun: parseInt(tgl.slice(0, 4), 10), tgl, format: 'Cetak' })];
+}
+
+const MODUL = {
+  ojs: {
+    induk: 'naskah', tugas: 'penugasan', diskusi: 'diskusi', fk: 'naskah_id', awalan: 'NS', label: 'naskah', Label: 'Naskah', alur: ALUR_OJS,
+    penulis: ['nama', 'penulis_lain', 'bagian_id', 'abstrak', 'kata_kunci', 'tautan'], tambahStaf: ['penulis_id', 'terbitan_id', 'keterangan', 'tgl'],
+    efekTerbit: efekTerbitArtikel, efekBatal: (env, id) => env.DB.prepare("UPDATE artikel SET status = 'Draft' WHERE naskah_id = ?").bind(id)
   },
-
-  async ubah(c) {
-    const lama = await ambilAda(c.env, 'naskah', c.id);
-    const staf = adaStaf(c.u), pemilik = c.u.peran === 'Penulis' && lama.penulis_id === c.u.id;
-    if (!staf && !pemilik) { throw new Galat('Anda tidak berhak mengubah naskah ini', 403); }
-    const o = bersihkan('naskah', c.data);
-    const stmts = [], ubahan = {};
-
-    if (!staf && !['Diajukan', 'Revisi'].includes(lama.status)) {
-      throw new Galat('Naskah yang sedang diproses editor tidak dapat diubah penulis', 403);
-    }
-    for (const k of staf ? BOLEH_STAF : BOLEH_PENULIS) { if (k in o && o[k] !== lama[k]) { ubahan[k] = o[k]; } }
-    if ('nama' in ubahan && !ubahan.nama) { throw new Galat('Judul naskah wajib diisi'); }
-    if ('penulis_id' in ubahan && !ubahan.penulis_id) { throw new Galat('Penulis wajib dipilih'); }
-    if ('tgl' in ubahan && !ubahan.tgl) { delete ubahan.tgl; }
-    await cekRef(c.env, 'naskah', ubahan);
-
-    const m = { ...lama, ...ubahan };
-    const ke = o.status && o.status !== lama.status ? o.status : null;
-    if (ke) {
-      const t = (ALUR[lama.status] || {})[ke];
-      if (!t) { throw new Galat(`Status tidak dapat diubah dari ${lama.status} ke ${ke}`); }
-      if (t.peran === 'staf' ? !staf : !(staf || pemilik)) { throw new Galat('Anda tidak berhak melakukan perubahan status ini', 403); }
-      if (t.pra === 'reviewer' && !(await jumlah(c.env, "SELECT COUNT(*) n FROM penugasan WHERE naskah_id = ? AND ronde = ? AND status <> 'Ditolak'", lama.id, lama.ronde))) {
-        throw new Galat('Tugaskan minimal satu reviewer pada ronde ini sebelum memulai review');
-      }
-      if (t.pra === 'selesai' && !(await jumlah(c.env, "SELECT COUNT(*) n FROM penugasan WHERE naskah_id = ? AND ronde = ? AND status = 'Selesai'", lama.id, lama.ronde))) {
-        throw new Galat('Belum ada review yang selesai pada ronde ini');
-      }
-      if (t.pra === 'terbitan' && !m.terbitan_id) { throw new Galat('Pilih terbitan pada naskah sebelum menerbitkan'); }
-      ubahan.status = ke;
-      if (t.ronde) { ubahan.ronde = lama.ronde + 1; }
-      if (ke === 'Terbit') { stmts.push(...(await efekTerbit(c.env, lama, m))); }
-      if (lama.status === 'Terbit') { stmts.push(c.env.DB.prepare("UPDATE artikel SET status = 'Draft' WHERE naskah_id = ?").bind(lama.id)); }
-    }
-    if (Object.keys(ubahan).length) { stmts.unshift(stUpdate(c.env, 'naskah', lama.id, ubahan)); }
-    await jalankan(c.env, stmts);
-  },
-
-  async hapus(c) {
-    const lama = await ambilAda(c.env, 'naskah', c.id);
-    const staf = adaStaf(c.u), pemilik = c.u.peran === 'Penulis' && lama.penulis_id === c.u.id;
-    if (!staf && !(pemilik && lama.status === 'Diajukan')) { throw new Galat('Anda tidak berhak menghapus naskah ini', 403); }
-    await jalankan(c.env, [stHapus(c.env, 'naskah', lama.id)]);
+  omp: {
+    induk: 'monograf', tugas: 'telaah', diskusi: 'diskusi_buku', fk: 'monograf_id', awalan: 'MG', label: 'monograf', Label: 'Monograf', alur: ALUR_OMP,
+    penulis: ['nama', 'subjudul', 'penulis_lain', 'seri_id', 'abstrak', 'kata_kunci', 'tautan'], tambahStaf: ['penulis_id', 'keterangan', 'tgl'],
+    efekTerbit: efekTerbitKatalog, efekBatal: (env, id) => env.DB.prepare("UPDATE katalog SET status = 'Draft' WHERE monograf_id = ?").bind(id)
   }
 };
-
-// ---------------------------------------------------------------- penugasan reviewer
+// peran tiap tabel dalam modul: induk | tugas | diskusi
+const PERAN_TABEL = {};
+for (const m of Object.values(MODUL)) { PERAN_TABEL[m.induk] = [m, 'induk']; PERAN_TABEL[m.tugas] = [m, 'tugas']; PERAN_TABEL[m.diskusi] = [m, 'diskusi']; }
 
 const KOMPLETKAN_REVIEW = ['rekomendasi', 'komentar', 'komentar_editor'];
 
-ATURAN.penugasan = {
-  async buat(c) {
-    perluStaf(c.u, 'Hanya editor atau admin yang dapat menugaskan reviewer');
-    const o = bersihkan('penugasan', c.data);
-    if (!o.naskah_id || !o.reviewer_id) { throw new Galat('Naskah dan reviewer wajib dipilih'); }
-    const n = await ambil(c.env, 'naskah', o.naskah_id);
-    if (!n) { throw new Galat('Naskah tidak ditemukan'); }
-    if (!['Diajukan', 'Dalam Review'].includes(n.status)) { throw new Galat('Reviewer hanya dapat ditugaskan saat naskah Diajukan atau Dalam Review'); }
-    const r = await ambil(c.env, 'pengguna', o.reviewer_id);
-    if (!r || r.peran !== 'Reviewer' || r.status !== 'Aktif') { throw new Galat('Pilih pengguna aktif yang berperan Reviewer'); }
-    if (r.id === n.penulis_id) { throw new Galat('Penulis tidak dapat mereview naskahnya sendiri'); }
-    const isi = {
-      naskah_id: n.id, reviewer_id: r.id, nama: o.nama || `Review ronde ${n.ronde}`, ronde: n.ronde, tgl: hariIni(),
-      tenggat: o.tenggat ?? '', rekomendasi: 'Belum', komentar: '', komentar_editor: '', status: 'Ditugaskan', keterangan: o.keterangan ?? ''
-    };
-    await jalankan(c.env, [stInsert(c.env, 'penugasan', isi)]);
-  },
+function aturanInduk(M) {
+  const tb = M.induk, L = M.Label;
+  return {
+    async buat(c) {
+      const staf = adaStaf(c.u);
+      if (!staf && c.u.peran !== 'Penulis') { throw new Galat(`Hanya penulis atau editor yang dapat mengirim ${M.label}`, 403); }
+      const o = bersihkan(tb, c.data);
+      if (!o.nama) { throw new Galat(`Judul ${M.label} wajib diisi`); }
+      const penulis = staf ? o.penulis_id : c.u.id;
+      if (!penulis) { throw new Galat(`Pilih penulis ${M.label}`); }
+      const isi = { nomor: '', tgl: hariIni(), penulis_id: penulis, ronde: 1, status: 'Diajukan' };
+      for (const k of M.penulis) { isi[k] = o[k] ?? (KOL[tb][k].tipe === 'ref' ? null : ''); }
+      if (staf && o.keterangan) { isi.keterangan = o.keterangan; }
+      await cekRef(c.env, tb, isi);
+      await c.env.DB.batch([
+        stInsert(c.env, tb, isi),
+        c.env.DB.prepare(`UPDATE ${tb} SET nomor = '${M.awalan}-' || substr(tgl, 1, 4) || '-' || printf('%04d', id) WHERE id = last_insert_rowid()`)
+      ]);
+    },
 
-  async ubah(c) {
-    const lama = await ambilAda(c.env, 'penugasan', c.id);
-    const o = bersihkan('penugasan', c.data);
-    const ubahan = {};
-    if (adaStaf(c.u)) {
-      for (const k of ['nama', 'tenggat', 'status', 'rekomendasi', 'komentar', 'komentar_editor', 'keterangan']) { if (k in o && o[k] !== lama[k]) { ubahan[k] = o[k]; } }
-    } else if (c.u.peran === 'Reviewer' && lama.reviewer_id === c.u.id) {
-      const n = await ambil(c.env, 'naskah', lama.naskah_id);
-      if (!n || n.status !== 'Dalam Review') { throw new Galat('Naskah tidak sedang dalam tahap review'); }
-      if (['Selesai', 'Ditolak'].includes(lama.status)) { throw new Galat('Penugasan ini sudah ditutup'); }
-      for (const k of [...KOMPLETKAN_REVIEW, 'status']) { if (k in o && o[k] !== lama[k]) { ubahan[k] = o[k]; } }
-      const isi = KOMPLETKAN_REVIEW.some((k) => k in ubahan);
-      if (isi && lama.status !== 'Diterima') { throw new Galat('Terima penugasan dahulu sebelum mengisi review'); }
-      if ('status' in ubahan) {
-        const ok = { 'Ditugaskan': ['Diterima', 'Ditolak'], 'Diterima': ['Selesai', 'Ditolak'] }[lama.status] || [];
-        if (!ok.includes(ubahan.status)) { throw new Galat(`Status tidak dapat diubah dari ${lama.status} ke ${ubahan.status}`); }
-        if (ubahan.status === 'Selesai') {
-          const m = { ...lama, ...ubahan };
-          if (m.rekomendasi === 'Belum' || !m.rekomendasi) { throw new Galat('Pilih rekomendasi sebelum menyelesaikan review'); }
-          if (!String(m.komentar || '').trim()) { throw new Galat('Isi komentar untuk penulis sebelum menyelesaikan review'); }
-        }
+    async ubah(c) {
+      const lama = await ambilAda(c.env, tb, c.id);
+      const staf = adaStaf(c.u), pemilik = c.u.peran === 'Penulis' && lama.penulis_id === c.u.id;
+      if (!staf && !pemilik) { throw new Galat(`Anda tidak berhak mengubah ${M.label} ini`, 403); }
+      const o = bersihkan(tb, c.data);
+      const stmts = [], ubahan = {};
+      if (!staf && !['Diajukan', 'Revisi'].includes(lama.status)) {
+        throw new Galat(`${L} yang sedang diproses editor tidak dapat diubah penulis`, 403);
       }
-    } else { throw new Galat('Anda tidak berhak mengubah penugasan ini', 403); }
-    await jalankan(c.env, Object.keys(ubahan).length ? [stUpdate(c.env, 'penugasan', c.id, ubahan)] : []);
-  },
+      for (const k of staf ? [...M.penulis, ...M.tambahStaf] : M.penulis) { if (k in o && o[k] !== lama[k]) { ubahan[k] = o[k]; } }
+      if ('nama' in ubahan && !ubahan.nama) { throw new Galat(`Judul ${M.label} wajib diisi`); }
+      if ('penulis_id' in ubahan && !ubahan.penulis_id) { throw new Galat('Penulis wajib dipilih'); }
+      if ('tgl' in ubahan && !ubahan.tgl) { delete ubahan.tgl; }
+      await cekRef(c.env, tb, ubahan);
 
-  async hapus(c) {
-    perluStaf(c.u, 'Hanya editor atau admin yang dapat menghapus penugasan');
-    await ambilAda(c.env, 'penugasan', c.id);
-    await jalankan(c.env, [stHapus(c.env, 'penugasan', c.id)]);
-  }
-};
+      const m = { ...lama, ...ubahan };
+      const ke = o.status && o.status !== lama.status ? o.status : null;
+      if (ke) {
+        const t = (M.alur[lama.status] || {})[ke];
+        if (!t) { throw new Galat(`Status tidak dapat diubah dari ${lama.status} ke ${ke}`); }
+        if (t.peran === 'staf' ? !staf : !(staf || pemilik)) { throw new Galat('Anda tidak berhak melakukan perubahan status ini', 403); }
+        if (t.pra === 'reviewer' && !(await jumlah(c.env, `SELECT COUNT(*) n FROM ${M.tugas} WHERE ${M.fk} = ? AND ronde = ? AND status <> 'Ditolak'`, lama.id, lama.ronde))) {
+          throw new Galat('Tugaskan minimal satu reviewer pada ronde ini sebelum memulai review');
+        }
+        if (t.pra === 'selesai' && !(await jumlah(c.env, `SELECT COUNT(*) n FROM ${M.tugas} WHERE ${M.fk} = ? AND ronde = ? AND status = 'Selesai'`, lama.id, lama.ronde))) {
+          throw new Galat('Belum ada review yang selesai pada ronde ini');
+        }
+        if (t.pra === 'terbitan' && !m.terbitan_id) { throw new Galat('Pilih terbitan pada naskah sebelum menerbitkan'); }
+        ubahan.status = ke;
+        if (t.ronde) { ubahan.ronde = lama.ronde + 1; }
+        if (ke === 'Terbit') { stmts.push(...(await M.efekTerbit(c.env, lama, m))); }
+        if (lama.status === 'Terbit') { stmts.push(M.efekBatal(c.env, lama.id)); }
+      }
+      if (Object.keys(ubahan).length) { stmts.unshift(stUpdate(c.env, tb, lama.id, ubahan)); }
+      await jalankan(c.env, stmts);
+    },
 
-// ---------------------------------------------------------------- diskusi editorial
-
-async function bolehDiskusi(env, u, naskahId) {
-  if (adaStaf(u)) { return; }
-  const n = await ambil(env, 'naskah', naskahId);
-  if (!(u.peran === 'Penulis' && n && n.penulis_id === u.id)) { throw new Galat('Anda tidak berhak pada diskusi naskah ini', 403); }
+    async hapus(c) {
+      const lama = await ambilAda(c.env, tb, c.id);
+      const staf = adaStaf(c.u), pemilik = c.u.peran === 'Penulis' && lama.penulis_id === c.u.id;
+      if (!staf && !(pemilik && lama.status === 'Diajukan')) { throw new Galat(`Anda tidak berhak menghapus ${M.label} ini`, 403); }
+      await jalankan(c.env, [stHapus(c.env, tb, lama.id)]);
+    }
+  };
 }
 
-ATURAN.diskusi = {
+function aturanTugas(M) {
+  const tb = M.tugas, fk = M.fk, L = M.Label;
+  return {
+    async buat(c) {
+      perluStaf(c.u, 'Hanya editor atau admin yang dapat menugaskan reviewer');
+      const o = bersihkan(tb, c.data);
+      if (!o[fk] || !o.reviewer_id) { throw new Galat(`${L} dan reviewer wajib dipilih`); }
+      const n = await ambil(c.env, M.induk, o[fk]);
+      if (!n) { throw new Galat(`${L} tidak ditemukan`); }
+      if (!['Diajukan', 'Dalam Review'].includes(n.status)) { throw new Galat(`Reviewer hanya dapat ditugaskan saat ${M.label} Diajukan atau Dalam Review`); }
+      const r = await ambil(c.env, 'pengguna', o.reviewer_id);
+      if (!r || r.peran !== 'Reviewer' || r.status !== 'Aktif') { throw new Galat('Pilih pengguna aktif yang berperan Reviewer'); }
+      if (r.id === n.penulis_id) { throw new Galat(`Penulis tidak dapat mereview ${M.label}nya sendiri`); }
+      const isi = {
+        [fk]: n.id, reviewer_id: r.id, nama: o.nama || `Review ronde ${n.ronde}`, ronde: n.ronde, tgl: hariIni(),
+        tenggat: o.tenggat ?? '', rekomendasi: 'Belum', komentar: '', komentar_editor: '', status: 'Ditugaskan', keterangan: o.keterangan ?? ''
+      };
+      await jalankan(c.env, [stInsert(c.env, tb, isi)]);
+    },
+
+    async ubah(c) {
+      const lama = await ambilAda(c.env, tb, c.id);
+      const o = bersihkan(tb, c.data);
+      const ubahan = {};
+      if (adaStaf(c.u)) {
+        for (const k of ['nama', 'tenggat', 'status', 'rekomendasi', 'komentar', 'komentar_editor', 'keterangan']) { if (k in o && o[k] !== lama[k]) { ubahan[k] = o[k]; } }
+      } else if (c.u.peran === 'Reviewer' && lama.reviewer_id === c.u.id) {
+        const n = await ambil(c.env, M.induk, lama[fk]);
+        if (!n || n.status !== 'Dalam Review') { throw new Galat(`${L} tidak sedang dalam tahap review`); }
+        if (['Selesai', 'Ditolak'].includes(lama.status)) { throw new Galat('Penugasan ini sudah ditutup'); }
+        for (const k of [...KOMPLETKAN_REVIEW, 'status']) { if (k in o && o[k] !== lama[k]) { ubahan[k] = o[k]; } }
+        const isi = KOMPLETKAN_REVIEW.some((k) => k in ubahan);
+        if (isi && lama.status !== 'Diterima') { throw new Galat('Terima penugasan dahulu sebelum mengisi review'); }
+        if ('status' in ubahan) {
+          const ok = { 'Ditugaskan': ['Diterima', 'Ditolak'], 'Diterima': ['Selesai', 'Ditolak'] }[lama.status] || [];
+          if (!ok.includes(ubahan.status)) { throw new Galat(`Status tidak dapat diubah dari ${lama.status} ke ${ubahan.status}`); }
+          if (ubahan.status === 'Selesai') {
+            const m = { ...lama, ...ubahan };
+            if (m.rekomendasi === 'Belum' || !m.rekomendasi) { throw new Galat('Pilih rekomendasi sebelum menyelesaikan review'); }
+            if (!String(m.komentar || '').trim()) { throw new Galat('Isi komentar untuk penulis sebelum menyelesaikan review'); }
+          }
+        }
+      } else { throw new Galat('Anda tidak berhak mengubah penugasan ini', 403); }
+      await jalankan(c.env, Object.keys(ubahan).length ? [stUpdate(c.env, tb, c.id, ubahan)] : []);
+    },
+
+    async hapus(c) {
+      perluStaf(c.u, 'Hanya editor atau admin yang dapat menghapus penugasan');
+      await ambilAda(c.env, tb, c.id);
+      await jalankan(c.env, [stHapus(c.env, tb, c.id)]);
+    }
+  };
+}
+
+function aturanDiskusi(M) {
+  const tb = M.diskusi, fk = M.fk, L = M.Label;
+  async function boleh(env, u, indukId) {
+    if (adaStaf(u)) { return; }
+    const n = await ambil(env, M.induk, indukId);
+    if (!(u.peran === 'Penulis' && n && n.penulis_id === u.id)) { throw new Galat(`Anda tidak berhak pada diskusi ${M.label} ini`, 403); }
+  }
+  return {
+    async buat(c) {
+      const o = bersihkan(tb, c.data);
+      if (!o[fk]) { throw new Galat(`${L} wajib dipilih`); }
+      if (!(await ambil(c.env, M.induk, o[fk]))) { throw new Galat(`${L} tidak ditemukan`); }
+      await boleh(c.env, c.u, o[fk]);
+      if (!o.pesan) { throw new Galat('Pesan wajib diisi'); }
+      await jalankan(c.env, [stInsert(c.env, tb, { [fk]: o[fk], nama: o.nama || 'Diskusi', pengguna_id: c.u.id, tgl: hariIni(), pesan: o.pesan, keterangan: '' })]);
+    },
+    async ubah(c) {
+      const lama = await ambilAda(c.env, tb, c.id);
+      if (!(lama.pengguna_id === c.u.id || c.u.peran === 'Admin')) { throw new Galat('Hanya pengirim pesan atau admin yang dapat mengubahnya', 403); }
+      const o = bersihkan(tb, c.data);
+      const ubahan = {};
+      for (const k of ['nama', 'pesan']) { if (k in o && o[k] !== lama[k]) { ubahan[k] = o[k]; } }
+      if ('pesan' in ubahan && !ubahan.pesan) { throw new Galat('Pesan wajib diisi'); }
+      await jalankan(c.env, Object.keys(ubahan).length ? [stUpdate(c.env, tb, c.id, ubahan)] : []);
+    },
+    async hapus(c) {
+      const lama = await ambilAda(c.env, tb, c.id);
+      if (!(lama.pengguna_id === c.u.id || c.u.peran === 'Admin')) { throw new Galat('Hanya pengirim pesan atau admin yang dapat menghapusnya', 403); }
+      await jalankan(c.env, [stHapus(c.env, tb, c.id)]);
+    }
+  };
+}
+
+for (const M of Object.values(MODUL)) {
+  ATURAN[M.induk] = aturanInduk(M);
+  ATURAN[M.tugas] = aturanTugas(M);
+  ATURAN[M.diskusi] = aturanDiskusi(M);
+}
+
+// ---------------------------------------------------------------- OMP: seri, bab, katalog
+
+ATURAN.seri = crudStaf('seri', wajibNama('Nama seri wajib diisi'));
+
+const ISBN = /^(?:\d{9}[\dXx]|\d{13})$/;
+ATURAN.katalog = crudStaf('katalog', async (c, o, lama) => {
+  const m = { ...(lama || {}), ...o };
+  if (!m.nama) { throw new Galat('Judul buku wajib diisi'); }
+  if (o.isbn && !ISBN.test(o.isbn.replace(/[-\s]/g, ''))) { throw new Galat('ISBN harus 10 atau 13 digit'); }
+  if (o.tahun != null && (o.tahun < 1000 || o.tahun > 2999)) { throw new Galat('Tahun terbit tidak valid'); }
+  if (o.harga != null && o.harga < 0) { throw new Galat('Harga tidak boleh negatif'); }
+});
+
+// bab: staf bebas; penulis pemilik hanya saat monograf Diajukan atau Revisi
+async function bolehBab(env, u, monografId) {
+  const mo = await ambil(env, 'monograf', monografId);
+  if (!mo) { throw new Galat('Monograf tidak ditemukan'); }
+  if (adaStaf(u)) { return mo; }
+  if (!(u.peran === 'Penulis' && mo.penulis_id === u.id)) { throw new Galat('Anda tidak berhak mengubah bab monograf ini', 403); }
+  if (!['Diajukan', 'Revisi'].includes(mo.status)) { throw new Galat('Monograf yang sedang diproses editor tidak dapat diubah penulis', 403); }
+  return mo;
+}
+ATURAN.bab = {
   async buat(c) {
-    const o = bersihkan('diskusi', c.data);
-    if (!o.naskah_id) { throw new Galat('Naskah wajib dipilih'); }
-    if (!(await ambil(c.env, 'naskah', o.naskah_id))) { throw new Galat('Naskah tidak ditemukan'); }
-    await bolehDiskusi(c.env, c.u, o.naskah_id);
-    if (!o.pesan) { throw new Galat('Pesan wajib diisi'); }
-    await jalankan(c.env, [stInsert(c.env, 'diskusi', { naskah_id: o.naskah_id, nama: o.nama || 'Diskusi', pengguna_id: c.u.id, tgl: hariIni(), pesan: o.pesan, keterangan: '' })]);
+    const o = bersihkan('bab', c.data);
+    if (!o.monograf_id) { throw new Galat('Monograf wajib dipilih'); }
+    await bolehBab(c.env, c.u, o.monograf_id);
+    if (!o.nama) { throw new Galat('Judul bab wajib diisi'); }
+    await jalankan(c.env, [stInsert(c.env, 'bab', { monograf_id: o.monograf_id, urutan: o.urutan ?? null, nama: o.nama, penulis: o.penulis ?? '', halaman: o.halaman ?? '', keterangan: adaStaf(c.u) ? (o.keterangan ?? '') : '' })]);
   },
   async ubah(c) {
-    const lama = await ambilAda(c.env, 'diskusi', c.id);
-    if (!(lama.pengguna_id === c.u.id || c.u.peran === 'Admin')) { throw new Galat('Hanya pengirim pesan atau admin yang dapat mengubahnya', 403); }
-    const o = bersihkan('diskusi', c.data);
+    const lama = await ambilAda(c.env, 'bab', c.id);
+    await bolehBab(c.env, c.u, lama.monograf_id);
+    const o = bersihkan('bab', c.data);
     const ubahan = {};
-    for (const k of ['nama', 'pesan']) { if (k in o && o[k] !== lama[k]) { ubahan[k] = o[k]; } }
-    if ('pesan' in ubahan && !ubahan.pesan) { throw new Galat('Pesan wajib diisi'); }
-    await jalankan(c.env, Object.keys(ubahan).length ? [stUpdate(c.env, 'diskusi', c.id, ubahan)] : []);
+    for (const k of adaStaf(c.u) ? ['urutan', 'nama', 'penulis', 'halaman', 'status', 'keterangan'] : ['urutan', 'nama', 'penulis', 'halaman']) { if (k in o && o[k] !== lama[k]) { ubahan[k] = o[k]; } }
+    if ('nama' in ubahan && !ubahan.nama) { throw new Galat('Judul bab wajib diisi'); }
+    await jalankan(c.env, Object.keys(ubahan).length ? [stUpdate(c.env, 'bab', c.id, ubahan)] : []);
   },
   async hapus(c) {
-    const lama = await ambilAda(c.env, 'diskusi', c.id);
-    if (!(lama.pengguna_id === c.u.id || c.u.peran === 'Admin')) { throw new Galat('Hanya pengirim pesan atau admin yang dapat menghapusnya', 403); }
-    await jalankan(c.env, [stHapus(c.env, 'diskusi', c.id)]);
+    const lama = await ambilAda(c.env, 'bab', c.id);
+    await bolehBab(c.env, c.u, lama.monograf_id);
+    await jalankan(c.env, [stHapus(c.env, 'bab', lama.id)]);
   }
 };
 
@@ -422,6 +521,8 @@ ATURAN.diskusi = {
 function pesanBasisData(e) {
   const t = String(e && e.message);
   if (/UNIQUE constraint failed.*pengguna|pengguna_email/.test(t)) { return 'Email sudah dipakai pengguna lain'; }
+  if (/UNIQUE constraint failed.*telaah|telaah_unik/.test(t)) { return 'Reviewer ini sudah ditugaskan pada monograf dan ronde yang sama'; }
+  if (/UNIQUE constraint failed.*katalog|katalog_monograf/.test(t)) { return 'Monograf ini sudah punya entri katalog'; }
   if (/UNIQUE constraint failed.*penugasan|penugasan_unik/.test(t)) { return 'Reviewer ini sudah ditugaskan pada naskah dan ronde yang sama'; }
   if (/UNIQUE constraint failed.*artikel|artikel_naskah/.test(t)) { return 'Naskah ini sudah punya artikel'; }
   if (/FOREIGN KEY constraint failed/.test(t)) { return 'Data masih dipakai data lain, atau data yang dirujuk tidak ada'; }

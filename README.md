@@ -1,9 +1,10 @@
 # ojs-worker
 
-OJS sederhana di **Cloudflare Worker + D1**, dengan antarmuka admin **DonatJS Kit** dan situs publik yang dibuat Worker.
+OJS (jurnal) dan OMP (buku) sederhana di **Cloudflare Worker + D1**, dengan antarmuka admin **DonatJS Kit** dan situs publik yang dibuat Worker.
 
 - `/` situs pembaca: beranda, arsip, terbitan, artikel (metadata Google Scholar dan Dublin Core), pencarian
-- `/app/` aplikasi editorial (DonatJS): login, naskah, reviewer, review buta, keputusan, terbitan, laporan
+- `/buku`, `/buku/:id`, `/seri/:id` katalog buku (metadata Google Scholar dan Dublin Core, ISBN)
+- `/app/` aplikasi editorial (DonatJS): login, naskah dan monograf, reviewer, review buta, keputusan, terbitan, katalog, laporan
 - `/api/*` Worker: login, data, dan semua aturan hak akses
 
 ## Fitur
@@ -14,6 +15,7 @@ OJS sederhana di **Cloudflare Worker + D1**, dengan antarmuka admin **DonatJS Ki
 | Alur naskah | Diajukan, Dalam Review, Revisi (ronde berikutnya), Diterima, Ditolak, Terbit |
 | Review | Editor menugaskan reviewer; reviewer terima, isi rekomendasi dan komentar, selesai; **review buta** (reviewer tidak melihat penulis, penulis tidak melihat reviewer) |
 | Penerbitan | Naskah Diterima dipasang ke Terbitan lalu Terbit; artikel dibuat otomatis; tampil publik setelah terbitan berstatus Terbit |
+| OMP (buku) | Monograf dengan alur Diajukan, Dalam Review, Revisi, Diterima, **Produksi**, Terbit; telaah (review buta sama seperti naskah), bab/daftar isi, diskusi, seri. Saat Terbit, entri **katalog** dibuat otomatis (editor melengkapi ISBN, harga, format, tautan PDF) dan tampil di `/buku` |
 | Lainnya | Diskusi editorial, laporan, cetak tanda terima, dashboard per peran |
 
 ## Jalankan lokal (tanpa akun Cloudflare)
@@ -22,7 +24,7 @@ Butuh Node 22.13 atau lebih baru.
 
 ```bash
 npm run dev          # http://localhost:8787/  dan  /app/  (akun contoh, kata sandi Rahasia123)
-npm test             # 15 uji: hak akses, alur editorial, auth, skema
+npm test             # 17 uji: hak akses, alur editorial jurnal dan buku, auth, skema
 npm run e2e          # uji peramban (butuh: npm i -D playwright && npx playwright install chromium)
 ```
 
@@ -52,13 +54,15 @@ Server lokal memakai Worker yang sama dengan produksi, tetapi database tiruan di
    Skrip yang sama mengatur ulang password akun yang sudah ada.
 6. Buka `/app/`, masuk, ubah identitas jurnal di Pengaturan > Jurnal, tambah Terbitan, dan jalankan alurnya.
 
+Migrasi: `0003_omp.sql` menambah tabel buku; database yang sudah berjalan cukup menjalankan `npm run db:migrasi`.
+
 Migrasi baru: tambah berkas `migrations/000N_nama.sql`, ubah `src/schema.js` bila kolom berubah, jalankan `npm run gen`, lalu push.
 
 ## Struktur
 
 ```
 src/schema.js     sumber tunggal skema (server dan ojs.data.js)
-src/data.js       baca per peran, validasi, aturan tulis, alur editorial
+src/data.js       baca per peran, validasi, aturan tulis; satu pabrik alur editorial untuk naskah (OJS) dan monograf (OMP)
 src/auth.js       PBKDF2, token sesi HMAC, pembatas percobaan
 src/publik.js     situs pembaca
 src/index.js      router Worker
@@ -79,8 +83,8 @@ test/             uji unit (node:test) dan e2e (Playwright)
 
 ## Batasan (dibandingkan OJS/OMP dari PKP)
 
-- **Satu jurnal.** Multi-jurnal belum ada. **OMP (buku) belum dibuat**; skema dan alurnya serupa dan dapat menyusul.
-- **Tidak ada unggah berkas.** Berkas naskah dan PDF artikel berupa tautan `https://` (mis. Drive atau repositori). Unggah memerlukan R2 dan komponen file di kit.
+- **Satu jurnal/penerbit.** Multi-jurnal dan multi-penerbit belum ada. OMP mencakup alur editorial inti dan katalog; belum ada tahap produksi rinci (berkas siap cetak, penyusunan tata letak), penjualan, atau kanal distribusi.
+- **Tidak ada unggah berkas.** Berkas naskah, PDF artikel, dan PDF buku berupa tautan `https://` (mis. Drive atau repositori). Unggah memerlukan R2 dan komponen file di kit.
 - **Tidak ada email.** Tidak ada notifikasi dan tidak ada reset password lewat email: admin menjalankan `buat-admin.mjs`. Ubah password sendiri lewat `POST /api/auth/ganti` belum punya layar.
 - Belum ada: OAI-PMH, DOI otomatis (kolom DOI diisi manual), ORCID, multi-bahasa, statistik unduhan, plugin PKP, impor dari OJS.
 - Daftar data dimuat penuh ke peramban (cocok untuk ribuan naskah, bukan ratusan ribu).

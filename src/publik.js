@@ -1,4 +1,4 @@
-// publik.js - situs jurnal untuk pembaca (tanpa login): beranda, arsip, terbitan, artikel, pencarian.
+// publik.js - situs untuk pembaca (tanpa login): beranda, arsip, terbitan, artikel, katalog buku (/buku, /seri), pencarian.
 // HTML dibuat di server; semua teks dari database lewat esc(). Artikel memuat metadata Google Scholar (citation_*) dan Dublin Core (DC.*).
 
 import { esc } from './util.js';
@@ -32,8 +32,8 @@ const halaman = (jurnal, judul, isi, kepala = '', status = 200) => new Response(
   `<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${esc(judul)} | ${esc(jurnal.nama)}</title>${kepala}<style>${CSS}</style></head><body>
 <header><div class="in"><a class="nama" href="/">${esc(jurnal.nama)}</a>
-<nav><a href="/">Beranda</a><a href="/arsip">Arsip</a><a href="/app/">Masuk / Kirim Naskah</a></nav>
-<form class="cari" action="/cari" method="get" role="search"><input name="q" type="search" placeholder="Cari artikel" aria-label="Cari artikel" maxlength="100"><button>Cari</button></form></div></header>
+<nav><a href="/">Beranda</a><a href="/arsip">Arsip</a><a href="/buku">Buku</a><a href="/app/">Masuk / Kirim Naskah</a></nav>
+<form class="cari" action="/cari" method="get" role="search"><input name="q" type="search" placeholder="Cari artikel dan buku" aria-label="Cari artikel dan buku" maxlength="100"><button>Cari</button></form></div></header>
 <main>${isi}</main>
 <footer><div class="in">${esc(jurnal.nama)}${jurnal.issn ? ' &middot; ISSN ' + esc(jurnal.issn) : ''}${jurnal.penerbit ? ' &middot; ' + esc(jurnal.penerbit) : ''}</div></footer>
 </body></html>`, { status, headers: HEADERS });
@@ -64,6 +64,29 @@ function metaArtikel(j, a, origin) {
   ].join('');
 }
 
+
+const kartuBuku = (b) => `<div class="kartu"><h3><a href="/buku/${b.id}">${esc(b.nama)}</a></h3>
+<div class="meta">${esc(b.penulis)}${b.tahun ? ' &middot; ' + esc(b.tahun) : ''}${b.seri_nama ? ' &middot; ' + esc(b.seri_nama) : ''}</div></div>`;
+
+const SELECT_BUKU = `SELECT k.*, s.nama AS seri_nama, s.issn AS seri_issn, m.subjudul
+ FROM katalog k LEFT JOIN seri s ON s.id = k.seri_id LEFT JOIN monograf m ON m.id = k.monograf_id
+ WHERE k.status = 'Terbit'`;
+
+const rupiah = (n) => 'Rp ' + String(n).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+
+function metaBuku(j, b, origin) {
+  const m = (n, v) => (v ? `<meta name="${n}" content="${esc(v)}">` : '');
+  const penulis = String(b.penulis || '').split(';').map((x) => x.trim()).filter(Boolean);
+  const kata = String(b.kata_kunci || '').split(/[;,]/).map((x) => x.trim()).filter(Boolean);
+  return [
+    m('citation_title', b.nama), ...penulis.map((x) => m('citation_author', x)), m('citation_publication_date', String(b.tgl || b.tahun || '').replace(/-/g, '/')),
+    m('citation_publisher', b.penerbit), m('citation_isbn', b.isbn), m('citation_language', 'id'), m('citation_pdf_url', b.pdf), ...kata.map((k) => m('citation_keywords', k)),
+    m('DC.Title', b.nama), ...penulis.map((x) => m('DC.Creator', x)), m('DC.Date', b.tgl || String(b.tahun || '')), m('DC.Description', b.abstrak),
+    ...kata.map((k) => m('DC.Subject', k)), m('DC.Type', 'Text.Book'), m('DC.Publisher', b.penerbit || j.penerbit),
+    m('DC.Identifier', b.isbn ? 'urn:isbn:' + b.isbn.replace(/[-\s]/g, '') : `${origin}/buku/${b.id}`), m('DC.Language', 'id')
+  ].join('');
+}
+
 const likeEsc = (s) => s.replace(/[\\%_]/g, (c) => '\\' + c);
 
 // mengembalikan Response, atau null bila bukan halaman publik
@@ -79,6 +102,8 @@ export async function publik(request, env, url) {
       const { results } = await env.DB.prepare(`${SELECT_ARTIKEL} AND a.terbitan_id = ? ORDER BY a.id`).bind(t.id).all();
       isi += `<h2>Terbitan terbaru: <a href="/terbitan/${t.id}">${esc(t.nama)}</a></h2>${results.map(kartuArtikel).join('') || '<p class="meta">Belum ada artikel.</p>'}`;
     } else { isi += '<p class="meta">Belum ada terbitan.</p>'; }
+    const { results: bk } = await env.DB.prepare(`${SELECT_BUKU} ORDER BY k.tahun DESC, k.id DESC LIMIT 5`).all();
+    if (bk.length) { isi += `<h2>Buku terbaru</h2>${bk.map(kartuBuku).join('')}<p><a href="/buku">Semua buku</a></p>`; }
     return halaman(j, 'Beranda', isi);
   }
 
@@ -109,13 +134,44 @@ ${a.kata_kunci ? `<p class="meta">Kata kunci: ${esc(a.kata_kunci)}</p>` : ''}`;
     return halaman(j, a.nama, isi, metaArtikel(j, a, url.origin));
   }
 
+  if (p === '/buku') {
+    const { results } = await env.DB.prepare(`${SELECT_BUKU} ORDER BY k.tahun DESC, k.id DESC LIMIT 200`).all();
+    const { results: sr } = await env.DB.prepare("SELECT s.*, (SELECT COUNT(*) FROM katalog k WHERE k.seri_id = s.id AND k.status = 'Terbit') n FROM seri s WHERE s.status = 'Aktif' ORDER BY s.nama").all();
+    const seri = sr.filter((x) => x.n > 0).map((x) => `<a href="/seri/${x.id}">${esc(x.nama)}</a> (${x.n})`).join(' &middot; ');
+    return halaman(j, 'Buku', `<h1>Katalog Buku</h1>${seri ? `<p class="meta">Seri: ${seri}</p>` : ''}${results.map(kartuBuku).join('') || '<p class="meta">Belum ada buku terbit.</p>'}`);
+  }
+
+  mm = /^\/seri\/(\d{1,12})$/.exec(p);
+  if (mm) {
+    const sr = await env.DB.prepare("SELECT * FROM seri WHERE id = ? AND status = 'Aktif'").bind(Number(mm[1])).first();
+    if (!sr) { return halaman(j, 'Tidak ditemukan', '<h1>Seri tidak ditemukan</h1>', '', 404); }
+    const { results } = await env.DB.prepare(`${SELECT_BUKU} AND k.seri_id = ? ORDER BY k.tahun DESC, k.id DESC`).bind(sr.id).all();
+    return halaman(j, sr.nama, `<h1>${esc(sr.nama)}</h1>${sr.issn ? `<div class="meta">ISSN ${esc(sr.issn)}</div>` : ''}${results.map(kartuBuku).join('') || '<p class="meta">Belum ada buku.</p>'}`);
+  }
+
+  mm = /^\/buku\/(\d{1,12})$/.exec(p);
+  if (mm) {
+    const b = await env.DB.prepare(`${SELECT_BUKU} AND k.id = ?`).bind(Number(mm[1])).first();
+    if (!b) { return halaman(j, 'Tidak ditemukan', '<h1>Buku tidak ditemukan</h1>', '', 404); }
+    const bab = b.monograf_id ? (await env.DB.prepare("SELECT * FROM bab WHERE monograf_id = ? AND status = 'Aktif' ORDER BY COALESCE(urutan, 9999), id").bind(b.monograf_id).all()).results : [];
+    const isi = `<h1>${esc(b.nama)}</h1>${b.subjudul ? `<div class="meta">${esc(b.subjudul)}</div>` : ''}<div class="meta">${esc(b.penulis)}</div>
+<p class="meta">${b.seri_nama ? `<a class="lencana" href="/seri/${b.seri_id}">${esc(b.seri_nama)}</a> ` : ''}<span class="lencana">${esc(b.format)}</span>${b.penerbit ? ' ' + esc(b.penerbit) : ''}${b.tahun ? ' &middot; ' + esc(b.tahun) : ''}${b.halaman ? ' &middot; ' + esc(b.halaman) + ' hlm.' : ''}</p>
+${b.isbn ? `<p class="meta">ISBN: ${esc(b.isbn)}</p>` : ''}${b.harga ? `<p class="meta">Harga: ${esc(rupiah(b.harga))}</p>` : ''}
+${b.pdf ? `<p><a class="tombol" href="${esc(b.pdf)}" rel="noopener">Unduh / baca</a></p>` : ''}
+<h2>Abstrak</h2><p class="abstrak">${esc(b.abstrak) || '<span class="meta">Tidak ada abstrak.</span>'}</p>
+${bab.length ? `<h2>Daftar isi</h2><ol>${bab.map((x) => `<li>${esc(x.nama)}${x.penulis ? ' <span class="meta">&mdash; ' + esc(x.penulis) + '</span>' : ''}${x.halaman ? ' <span class="meta">hlm. ' + esc(x.halaman) + '</span>' : ''}</li>`).join('')}</ol>` : ''}
+${b.kata_kunci ? `<p class="meta">Kata kunci: ${esc(b.kata_kunci)}</p>` : ''}`;
+    return halaman(j, b.nama, isi, metaBuku(j, b, url.origin));
+  }
+
   if (p === '/cari') {
     const q = (url.searchParams.get('q') || '').trim().slice(0, 100);
     let isi = `<h1>Pencarian</h1><form class="cari" action="/cari" method="get"><input name="q" type="search" value="${esc(q)}" aria-label="Kata kunci" maxlength="100" style="width:16rem"><button class="tombol">Cari</button></form>`;
     if (q) {
       const kata = '%' + likeEsc(q) + '%';
       const { results } = await env.DB.prepare(`${SELECT_ARTIKEL} AND (a.nama LIKE ?1 ESCAPE '\\' OR a.penulis LIKE ?1 ESCAPE '\\' OR a.kata_kunci LIKE ?1 ESCAPE '\\' OR a.abstrak LIKE ?1 ESCAPE '\\') ${urut} LIMIT 50`).bind(kata).all();
-      isi += `<p class="meta">${results.length} hasil untuk "${esc(q)}"</p>${results.map(kartuArtikel).join('')}`;
+      const { results: bk } = await env.DB.prepare(`${SELECT_BUKU} AND (k.nama LIKE ?1 ESCAPE '\\' OR k.penulis LIKE ?1 ESCAPE '\\' OR k.kata_kunci LIKE ?1 ESCAPE '\\' OR k.abstrak LIKE ?1 ESCAPE '\\' OR k.isbn LIKE ?1 ESCAPE '\\') ORDER BY k.id DESC LIMIT 50`).bind(kata).all();
+      isi += `<p class="meta">${results.length + bk.length} hasil untuk "${esc(q)}"</p>${results.map(kartuArtikel).join('')}${bk.map(kartuBuku).join('')}`;
     }
     return halaman(j, 'Pencarian', isi);
   }
